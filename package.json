@@ -1,0 +1,24 @@
+{
+  "name": "maison",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Homepage personal como extensión de Chrome",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "@wxt-dev/module-svelte": "^2.0.5",
+    "dexie": "^4.4.7",
+    "svelte": "^5.60.2",
+    "wxt": "^0.21.5"
+  },
+  "devDependencies": {
+    "svelte-check": "^4.7.9",
+    "typescript": "^5.9.3"
+  }
+}

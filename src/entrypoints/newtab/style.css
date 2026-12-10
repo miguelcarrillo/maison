@@ -1,0 +1,14 @@
+:root {
+  --bg: #e9ece2;
+  --surface: #fbfbf8;
+  --ink: #243028;
+  --ink-soft: #5e6b61;
+  --accent: #5c7a62;
+  --border: #c9d2be;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'DM Sans', system-ui, sans-serif;
+}
