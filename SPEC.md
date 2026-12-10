@@ -51,6 +51,10 @@ Maison es una extensión de Chrome (MV3) que reemplaza la pestaña nueva y funci
 - Cards de tipo `question` con vista de recencia (preguntas sin responder).
 - **Pomodoro** vinculado a una card y a la franja del día (basado en marcas de tiempo, no en un contador vivo).
 
+### Pendiente de decidir tras probar la Fase 2 (no se implementa aún)
+- **Sincronizar con carpeta recordada:** guardar el acceso a la carpeta de markdown elegida (handle en IndexedDB; Chrome pide reconfirmar el permiso con un clic) y ofrecer "Sincronizar" (exportar) e "Importar de nuevo" sin volver a elegirla. Importar es fusión por id: si se edita en Obsidian y en Maison a la vez, gana el último en importar; la sincronización real con detección de conflictos es de la Fase 3.
+- **Rastreo de tareas arrastradas:** ver §9, pregunta 5.
+
 ### Fase 3 — Priorización y memoria
 - **Recordatorio de olvido:** cards sin tocar por N días (**7 por defecto**, configurable por proyecto/prioridad) aparecen en una sección "Olvidado hace tiempo".
 - Motor de prioridad calculada con criterios configurables (urgencia, importancia, recencia, criterios propios).
@@ -253,3 +257,4 @@ maison/
 2. Si el umbral de olvido de 7 días debe variar por prioridad (revisar en la fase 3).
 3. Orden manual de cards dentro de una franja (hoy se ordenan por prioridad); decidir si hace falta al usar el calendario.
 4. ~~Edición de proyectos/áreas~~ → resuelto por D21 (fase 2).
+5. Tareas planificadas que no se hicieron: hoy vuelven a la Bandeja al día siguiente, con la etiqueta "pendiente del <día>" (D14). Evaluar tras usarlo si hace falta contar cuántas veces se pospuso una card (campo `postponed`) para detectar tareas que se arrastran, y si ese conteo alimenta el motor de prioridad de la Fase 3.
