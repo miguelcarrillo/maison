@@ -7,6 +7,7 @@
   import TodayView from '@/ui/TodayView.svelte';
   import CardsView from '@/ui/CardsView.svelte';
   import CardEditor from '@/ui/CardEditor.svelte';
+  import QuickCapture from '@/ui/QuickCapture.svelte';
   import Icon from '@/ui/Icon.svelte';
 
   onMount(() => data.start());
@@ -24,9 +25,13 @@
         <div class="date soft">{longDate(todayISO())}</div>
         <h1 class="serif">{title}</h1>
       </div>
-      <button class="btn" onclick={() => ui.create()}>
-        <Icon name="plus" size={16} stroke={2.2} /> Nueva card
-      </button>
+      <div class="actions">
+        <button class="btn ghost" onclick={() => ui.create()}>Nueva card</button>
+        <button class="btn" onclick={() => (ui.quickOpen = true)}>
+          <Icon name="plus" size={16} stroke={2.2} /> Captura rápida
+          <span class="kbd">Alt+Shift+N</span>
+        </button>
+      </div>
     </header>
 
     {#if ui.view === 'today'}
@@ -39,6 +44,10 @@
   </main>
 </div>
 
+{#if ui.quickOpen}
+  <QuickCapture onclose={() => (ui.quickOpen = false)} onmore={(d) => ui.create(d)} />
+{/if}
+
 {#if ui.editing}
   {#key ui.editing}<CardEditor />{/key}
 {/if}
@@ -47,6 +56,8 @@
   .app { min-height: 100vh; display: flex; flex-wrap: wrap; }
   main { flex: 999 1 560px; min-width: 0; padding: 32px 40px; display: flex; flex-direction: column; gap: 20px; }
   header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .actions { display: flex; gap: 8px; }
+  .kbd { font-size: 11px; background: rgba(255, 255, 255, 0.2); border-radius: 3px; padding: 1px 6px; }
   .date { font-size: 13px; }
   h1 { margin: 2px 0 0; font-size: 34px; letter-spacing: -0.02em; }
 </style>

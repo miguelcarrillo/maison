@@ -1,4 +1,12 @@
 export default defineBackground(() => {
-  // Fase 0: sin lógica. Aquí vivirán alarmas, atajos y captura de pestañas (Fase 1).
-  console.log('Maison: service worker activo', { id: browser.runtime.id });
+  // Atajo global de captura rápida (Alt+Shift+N por defecto): ventana pequeña independiente de la pestaña nueva.
+  browser.commands.onCommand.addListener((command) => {
+    if (command !== 'quick-capture') return;
+    browser.windows.create({
+      url: browser.runtime.getURL('/capture.html'),
+      type: 'popup',
+      width: 600,
+      height: 330,
+    });
+  });
 });
