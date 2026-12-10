@@ -2,6 +2,7 @@ import { db } from './db';
 import type { Card, CaptureSession, FieldDef, Group, PomodoroLog } from './models';
 import { cardFileName, cardToMarkdown, fieldFileName, fieldToMarkdown, groupFileName, groupToMarkdown, markdownToCard, markdownToField, markdownToGroup, markdownToSession, sessionFileName, sessionToMarkdown } from './markdown';
 import { addGroup } from './repo';
+import { linkOrder } from './capture';
 import { linksFromFiles, linksToFiles, titleIndex } from './links';
 
 export interface Counts {
@@ -89,7 +90,7 @@ export async function exportMarkdownFolder(): Promise<Counts> {
     nCards++;
   }
   for (const s of sessions) {
-    const links = cards.filter((c) => c.sessionId === s.id && c.url).sort((a, b) => a.createdAt - b.createdAt);
+    const links = cards.filter((c) => c.sessionId === s.id && c.url).sort((a, b) => linkOrder(a) - linkOrder(b));
     await writeFile(sessionsDir, sessionFileName(s), sessionToMarkdown(s, links));
   }
   return { cards: nCards, groups: groups.length, sessions: sessions.length };

@@ -66,4 +66,20 @@ export async function promoteLink(id: string) {
   await db.cards.update(id, { type: 'task', sessionId: undefined, updatedAt: now, touchedAt: now });
 }
 
-export const moveLink = (id: string, sessionId: string) => db.cards.update(id, { sessionId, touchedAt: Date.now() });
+export const linkOrder = (c: Card) => c.sortKey ?? c.createdAt;
+
+/**
+ * Mueve un enlace a una sesión (la misma u otra) y lo coloca antes de `beforeId`, o al final si es null.
+ * Calcula una clave intermedia entre los vecinos, así solo se escribe la card movida.
+ */
+export async function placeLink(id: string, sessionId: string, beforeId: string | null) {
+  const siblings = (await db.cards.where('sessionId').equals(sessionId).toArray())
+    .filter((c) => c.id !== id)
+    .sort((a, b) => linkOrder(a) - linkOrder(b));
+  const at = beforeId ? siblings.findIndex((c) => c.id === beforeId) : -1;
+  const idx = at === -1 ? siblings.length : at;
+  const prev = siblings[idx - 1];
+  const next = siblings[idx];
+  const sortKey = prev && next ? (linkOrder(prev) + linkOrder(next)) / 2 : prev ? linkOrder(prev) + 1000 : next ? linkOrder(next) - 1000 : Date.now();
+  await db.cards.update(id, { sessionId, sortKey, touchedAt: Date.now() });
+}

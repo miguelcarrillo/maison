@@ -28,6 +28,8 @@ export interface Card {
   url?: string;
   favicon?: string;
   sessionId?: string;
+  /** Orden manual dentro de una sesión de captura; si falta se usa `createdAt`. */
+  sortKey?: number;
 
   custom: Record<string, unknown>;
 }

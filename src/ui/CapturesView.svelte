@@ -3,7 +3,7 @@
   import { ui } from '@/core/ui-state.svelte';
   import { settings } from '@/core/settings.svelte';
   import { db } from '@/core/db';
-  import { captureTabs, deleteSession, moveLink, openAll, promoteLink } from '@/core/capture';
+  import { captureTabs, deleteSession, linkOrder, openAll, placeLink, promoteLink } from '@/core/capture';
   import { formatDateTime } from '@/core/dates';
   import { matches } from '@/core/search';
   import { removeCard } from '@/core/repo';
@@ -15,13 +15,15 @@
   let query = $state('');
   let msg = $state('');
   let renaming = $state<string | null>(null);
-  let over = $state<string | null>(null);
+  /** Destino del arrastre: sesión y enlace antes del cual se insertará (null = al final). */
+  let mark = $state<{ sessionId: string; beforeId: string | null } | null>(null);
+  let dragId = $state<string | null>(null);
 
   const domain = (u?: string) => {
     try { return new URL(u!).hostname.replace(/^www\./, ''); } catch { return ''; }
   };
   const linksOf = (s: CaptureSession) =>
-    data.cards.filter((c) => c.sessionId === s.id).sort((a, b) => a.createdAt - b.createdAt);
+    data.cards.filter((c) => c.sessionId === s.id).sort((a, b) => linkOrder(a) - linkOrder(b));
 
   const groups = $derived(
     data.sessions
@@ -48,15 +50,40 @@
   async function delSession(s: CaptureSession, n: number) {
     if (n === 0 || confirm(`¿Eliminar esta captura y sus ${n} ${n === 1 ? 'enlace' : 'enlaces'}?`)) await deleteSession(s.id);
   }
+  // El arrastre se inicia solo desde el asa (no desde la fila ni el enlace), para no confundirlo con abrir el enlace.
   function dragStart(e: DragEvent, c: Card) {
-    e.dataTransfer?.setData(MIME, c.id);
+    const row = (e.currentTarget as HTMLElement).closest('.link');
+    if (row) e.dataTransfer!.setDragImage(row, 16, 16);
+    e.dataTransfer!.setData(MIME, c.id);
     e.dataTransfer!.effectAllowed = 'move';
+    dragId = c.id;
   }
-  function drop(e: DragEvent, s: CaptureSession) {
+  const dragEnd = () => ((dragId = null), (mark = null));
+  const isLinkDrag = (e: DragEvent) => !!e.dataTransfer?.types.includes(MIME);
+
+  /** Sobre una fila: mitad superior = antes de ella, mitad inferior = antes de la siguiente. */
+  function overRow(e: DragEvent, s: CaptureSession, links: Card[], i: number) {
+    if (!isLinkDrag(e)) return;
     e.preventDefault();
-    over = null;
+    e.stopPropagation();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const before = e.clientY < r.top + r.height / 2 ? links[i]! : links[i + 1];
+    mark = { sessionId: s.id, beforeId: before?.id ?? null };
+  }
+  function overSession(e: DragEvent, s: CaptureSession) {
+    if (!isLinkDrag(e)) return;
+    e.preventDefault();
+    mark = { sessionId: s.id, beforeId: null };
+  }
+  function leaveSession(e: DragEvent) {
+    if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) mark = null;
+  }
+  async function drop(e: DragEvent, s: CaptureSession) {
+    e.preventDefault();
     const id = e.dataTransfer?.getData(MIME);
-    if (id) moveLink(id, s.id);
+    const target = mark?.sessionId === s.id ? mark.beforeId : null;
+    dragEnd();
+    if (id && id !== target) await placeLink(id, s.id, target);
   }
 </script>
 
@@ -75,7 +102,7 @@
   {/if}
 
   {#each groups as g (g.s.id)}
-    <section class="session" class:over={over === g.s.id} ondragover={(e) => { if (e.dataTransfer?.types.includes(MIME)) { e.preventDefault(); over = g.s.id; } }} ondragleave={() => (over = null)} ondrop={(e) => drop(e, g.s)} aria-label={g.s.title ?? formatDateTime(g.s.createdAt)}>
+    <section class="session" class:over={mark?.sessionId === g.s.id} ondragover={(e) => overSession(e, g.s)} ondragleave={leaveSession} ondrop={(e) => drop(e, g.s)} aria-label={g.s.title ?? formatDateTime(g.s.createdAt)}>
       <div class="head">
         {#if renaming === g.s.id}
           <!-- svelte-ignore a11y_autofocus -->
@@ -90,15 +117,25 @@
           <button class="lnk del" onclick={() => delSession(g.s, g.all.length)}>Eliminar</button>
         </div>
       </div>
-      {#each g.links as c (c.id)}
-        <div class="link" role="listitem" draggable="true" ondragstart={(e) => dragStart(e, c)}>
+      {#each g.links as c, i (c.id)}
+        <div
+          class="link"
+          class:dragging={dragId === c.id}
+          class:ins={mark?.sessionId === g.s.id && mark.beforeId === c.id && dragId !== c.id}
+          role="listitem"
+          ondragover={(e) => overRow(e, g.s, g.links, i)}
+        >
+          <span class="grip" role="button" tabindex="-1" aria-label="Arrastrar para reordenar o mover a otra captura" title="Arrastrar para reordenar o mover" draggable="true" ondragstart={(e) => dragStart(e, c)} ondragend={dragEnd}>
+            <Icon name="grip" size={16} stroke={2.6} />
+          </span>
           {#if c.favicon}<img class="fav" src={c.favicon} alt="" width="16" height="16" />{:else}<span class="fav ph" aria-hidden="true">{(domain(c.url)[0] ?? '·').toUpperCase()}</span>{/if}
-          <a class="t" href={c.url} target="_blank" rel="noopener noreferrer">{c.title}</a>
+          <a class="t" href={c.url} target="_blank" rel="noopener noreferrer" draggable="false">{c.title}</a>
           <span class="dom">{domain(c.url)}</span>
           <button class="btn ghost small" onclick={() => promoteLink(c.id)}>Hacer card</button>
           <button class="icon-btn" aria-label="Quitar enlace" title="Quitar enlace" onclick={() => removeCard(c.id)}><Icon name="x" size={14} stroke={2} /></button>
         </div>
       {/each}
+      {#if mark?.sessionId === g.s.id && mark.beforeId === null && dragId}<div class="endline" aria-hidden="true"></div>{/if}
     </section>
   {/each}
 </div>
@@ -120,7 +157,13 @@
   .lnk { border: 0; background: transparent; padding: 0; font-size: 12px; color: var(--accent-ink); }
   .lnk:hover { text-decoration: underline; }
   .lnk.del { color: var(--danger); }
-  .link { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--side); cursor: grab; }
+  .link { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--side); }
+  .link.dragging { opacity: 0.4; }
+  .link.ins::before, .endline { content: ''; position: absolute; left: 0; right: 0; top: -2px; height: 3px; border-radius: 2px; background: var(--accent); }
+  .endline { position: relative; top: 0; margin: 2px 0 6px; }
+  .grip { flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 30px; margin-left: -6px; border-radius: 5px; color: var(--soft-2); cursor: grab; user-select: none; touch-action: none; }
+  .grip:hover { background: var(--accent-soft); color: var(--ink); }
+  .grip:active { cursor: grabbing; }
   .fav { flex: none; width: 18px; height: 18px; border-radius: 4px; }
   .fav.ph { background: var(--side); color: var(--accent-ink); font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
   .t { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); text-decoration: none; }
