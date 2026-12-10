@@ -7,8 +7,10 @@
   let cards = $state<Card[]>([]);
 
   onMount(() => {
-    const sub = liveQuery(() => db.cards.orderBy('createdAt').reverse().toArray()).subscribe({
+    // Solo se puede ordenar por campos indexados (ver db.ts).
+    const sub = liveQuery(() => db.cards.orderBy('touchedAt').reverse().toArray()).subscribe({
       next: (v) => (cards = v),
+      error: (e) => console.error('Maison: error leyendo cards', e),
     });
     return () => sub.unsubscribe();
   });
