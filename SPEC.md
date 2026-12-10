@@ -45,6 +45,7 @@ Maison es una extensión de Chrome (MV3) que reemplaza la pestaña nueva y funci
 - Registro de `touchedAt` en cada card (base para la fase 3).
 
 ### Fase 2 — Sistema de conocimiento
+- **P.A.R.A. simplificado** (primer paso de la fase, ver §4.2): proyectos con alcance y fecha tentativa, áreas con descripción, edición/renombrado y vista **Archivo**. Sin pestaña propia de Recursos.
 - Enlaces `[[Título]]` entre cards con backlinks y autocompletado.
 - **Creador de campos personalizados** (texto, número, fecha, selector, rango) con nombre y descripción ("razón de ser"), aplicables por card.
 - Cards de tipo `question` con vista de recencia (preguntas sin responder).
@@ -109,11 +110,25 @@ interface Card {
 }
 ```
 
-### 4.2 Proyecto / Área (P.A.R.A.)
+### 4.2 Proyecto / Área (P.A.R.A. simplificado)
 ```ts
-interface Group { id: string; kind: 'project' | 'area'; name: string; color?: string; archived: boolean; }
+interface Group {
+  id: string;
+  kind: 'project' | 'area';
+  name: string;
+  areaId?: string;        // un proyecto puede pertenecer a un área
+  description?: string;   // área: proceso continuo que se quiere mejorar/atender
+  scope?: string;         // proyecto: alcance / objetivo concreto (resultado verificable)
+  dueDate?: string;       // proyecto: fecha tentativa de finalización (YYYY-MM-DD)
+  archived: boolean;
+  archivedAt?: number;
+  createdAt: number;
+}
 ```
-Un proyecto puede pertenecer a un área (`areaId`). Recursos y archivo de P.A.R.A. se cubren con tipo de card + `archived`.
+- **Proyecto** = esfuerzo con final: tiene alcance y fecha tentativa. **Área** = responsabilidad continua: tiene descripción, sin fecha.
+- **Archivo** = proyectos/áreas archivados (y sus cards). Archivar un proyecto no borra nada; sus cards abiertas se avisan antes de archivar. Se puede restaurar.
+- **Recursos** no tiene pestaña: son cards `type: resource` (y los enlaces de Capturas). Se consultan con el filtro de tipo en Cards y se asocian a un proyecto/área como cualquier card. Menú lateral: Hoy, Cards, Capturas, Proyectos/Áreas (con Archivo al final), Ajustes.
+- Fecha tentativa vencida o próxima se resalta en la vista del proyecto; en la fase 3 puede alimentar el motor de prioridad.
 
 ### 4.3 Sesión de captura (mini-OneTab)
 ```ts
@@ -218,6 +233,8 @@ maison/
 | D17 | Aviso de planificación dentro de la pestaña: visible desde la hora del recordatorio y hasta 6 h después, o con `#plan`; descartable por día | 2026-12-10 |
 | D18 | Búsqueda sin tildes ni mayúsculas (NFD) en Bandeja, Capturas y Cards | 2026-12-10 |
 | D19 | Sin FullCalendar: calendario propio por franjas con arrastre nativo (HTML5) | 2026-12-10 |
+| D21 | P.A.R.A. simplificado: proyecto con alcance y fecha tentativa, área con descripción, vista Archivo; sin pestaña de Recursos (son cards `resource`) | 2026-12-10 |
+| D22 | Carpeta de markdown compatible con Obsidian y Foam (enlaces por nombre de archivo, frontmatter estándar) | 2026-12-10 |
 | D20 | Fuentes empaquetadas con la extensión (sin red); iconos generados con `scripts/gen-icons.mjs` | 2026-12-10 |
 
 ## 9. Preguntas abiertas
@@ -225,4 +242,4 @@ maison/
 1. Evaluar tras un mes de uso: qué canal de recordatorio sirve más (D12) y si la ventana de 6 h del aviso (D17) es la adecuada.
 2. Si el umbral de olvido de 7 días debe variar por prioridad (revisar en la fase 3).
 3. Orden manual de cards dentro de una franja (hoy se ordenan por prioridad); decidir si hace falta al usar el calendario.
-4. Edición de proyectos/áreas (renombrar, archivar): hoy solo se crean y eliminan.
+4. ~~Edición de proyectos/áreas~~ → resuelto por D21 (fase 2).
