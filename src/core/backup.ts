@@ -1,0 +1,131 @@
+import { db } from './db';
+import type { Card, CaptureSession, Group } from './models';
+import { cardFileName, cardToMarkdown, markdownToCard, markdownToSession, sessionFileName, sessionToMarkdown } from './markdown';
+import { addGroup } from './repo';
+
+export interface Counts {
+  cards: number;
+  groups: number;
+  sessions: number;
+}
+
+// ---------- JSON (copia completa) ----------
+
+export async function exportJSON(): Promise<{ blob: Blob; counts: Counts }> {
+  const [cards, groups, sessions] = await Promise.all([db.cards.toArray(), db.groups.toArray(), db.sessions.toArray()]);
+  const payload = { app: 'maison', version: 1, exportedAt: new Date().toISOString(), cards, groups, sessions };
+  return {
+    blob: new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
+    counts: { cards: cards.length, groups: groups.length, sessions: sessions.length },
+  };
+}
+
+const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+
+/** Importa una copia JSON. Fusiona por id: lo existente con el mismo id se sobrescribe, lo demás se conserva. */
+export async function importJSON(text: string): Promise<Counts> {
+  let data: any;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('El archivo no es un JSON válido.');
+  }
+  if (data?.app !== 'maison' || !Array.isArray(data.cards)) throw new Error('El archivo no parece una copia de Maison.');
+  const cards: Card[] = data.cards.filter((c: any) => isStr(c?.id) && isStr(c?.title) && isStr(c?.type));
+  const groups: Group[] = (data.groups ?? []).filter((g: any) => isStr(g?.id) && isStr(g?.name) && isStr(g?.kind));
+  const sessions: CaptureSession[] = (data.sessions ?? []).filter((s: any) => isStr(s?.id));
+  await db.transaction('rw', db.cards, db.groups, db.sessions, async () => {
+    await db.groups.bulkPut(groups);
+    await db.sessions.bulkPut(sessions);
+    await db.cards.bulkPut(cards);
+  });
+  return { cards: cards.length, groups: groups.length, sessions: sessions.length };
+}
+
+export function downloadBlob(name: string, blob: Blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+// ---------- Carpeta de markdown (File System Access API) ----------
+
+export const supportsFolders = () => typeof (window as any).showDirectoryPicker === 'function';
+
+async function writeFile(dir: any, name: string, content: string) {
+  const h = await dir.getFileHandle(name, { create: true });
+  const w = await h.createWritable();
+  await w.write(content);
+  await w.close();
+}
+
+/** Escribe un .md por card (carpeta cards/) y uno por sesión de captura (carpeta sessions/). */
+export async function exportMarkdownFolder(): Promise<Counts> {
+  const root = await (window as any).showDirectoryPicker({ mode: 'readwrite', id: 'maison-export' });
+  const [cards, groups, sessions] = await Promise.all([db.cards.toArray(), db.groups.toArray(), db.sessions.toArray()]);
+  const byId = new Map(groups.map((g) => [g.id, g]));
+  const cardsDir = await root.getDirectoryHandle('cards', { create: true });
+  const sessionsDir = await root.getDirectoryHandle('sessions', { create: true });
+  let nCards = 0;
+  for (const c of cards.filter((c) => !(c.type === 'resource' && c.sessionId))) {
+    await writeFile(cardsDir, cardFileName(c), cardToMarkdown(c, byId));
+    nCards++;
+  }
+  for (const s of sessions) {
+    const links = cards.filter((c) => c.sessionId === s.id && c.url).sort((a, b) => a.createdAt - b.createdAt);
+    await writeFile(sessionsDir, sessionFileName(s), sessionToMarkdown(s, links));
+  }
+  return { cards: nCards, groups: groups.length, sessions: sessions.length };
+}
+
+async function* walk(dir: any): AsyncGenerator<{ name: string; handle: any }> {
+  for await (const [name, handle] of dir.entries()) {
+    if (handle.kind === 'directory') yield* walk(handle);
+    else if (name.toLowerCase().endsWith('.md')) yield { name, handle };
+  }
+}
+
+/** Importa cualquier carpeta con .md de Maison (cards y sesiones). Los proyectos/áreas se crean si no existen. */
+export async function importMarkdownFolder(): Promise<Counts> {
+  const root = await (window as any).showDirectoryPicker({ mode: 'read', id: 'maison-export' });
+  const counts: Counts = { cards: 0, groups: 0, sessions: 0 };
+  const groupIds = new Map<string, string>();
+  const groupId = async (kind: Group['kind'], name?: string) => {
+    if (!name) return undefined;
+    const key = `${kind}:${name.toLowerCase()}`;
+    if (!groupIds.has(key)) {
+      const before = await db.groups.count();
+      const g = await addGroup(kind, name);
+      if ((await db.groups.count()) > before) counts.groups++;
+      groupIds.set(key, g!.id);
+    }
+    return groupIds.get(key);
+  };
+  for await (const { name, handle } of walk(root)) {
+    const text = await (await handle.getFile()).text();
+    const session = markdownToSession(text);
+    if (session) {
+      const now = Date.now();
+      await db.transaction('rw', db.sessions, db.cards, async () => {
+        await db.sessions.put(session.session);
+        await db.cards.bulkPut(
+          session.links.map((l, i): Card => ({
+            id: l.id, type: 'resource', title: l.title, url: l.url, body: '', status: 'open', tags: [], links: [], custom: {},
+            createdAt: session.session.createdAt + i, updatedAt: now, touchedAt: now, sessionId: session.session.id,
+          })),
+        );
+      });
+      counts.sessions++;
+      continue;
+    }
+    const parsed = markdownToCard(text, name.replace(/\.md$/i, ''));
+    if (!parsed) continue;
+    parsed.card.projectId = await groupId('project', parsed.project);
+    parsed.card.areaId = await groupId('area', parsed.area);
+    await db.cards.put(JSON.parse(JSON.stringify(parsed.card)));
+    counts.cards++;
+  }
+  return counts;
+}

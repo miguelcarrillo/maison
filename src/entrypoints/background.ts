@@ -1,5 +1,6 @@
 import { captureTabs } from '@/core/capture';
 import { getSettings } from '@/core/settings';
+import { handleAlarm, notifyPlan, scheduleReminders } from '@/core/reminders';
 
 export default defineBackground(() => {
   // Atajo global de captura rápida (Alt+Shift+N por defecto): ventana pequeña independiente de la pestaña nueva.
@@ -25,4 +26,26 @@ export default defineBackground(() => {
       console.error('Maison: error al capturar pestañas', e);
     }
   });
+
+  // Recordatorios de planificación (mañana y/o noche): notificación del sistema.
+  browser.alarms.onAlarm.addListener(async (alarm) => {
+    const slot = handleAlarm(alarm.name);
+    if (!slot) return;
+    try {
+      await notifyPlan(slot);
+    } finally {
+      await scheduleReminders(); // vuelve a programar la siguiente (evita desfases por cambios de hora)
+    }
+  });
+  browser.notifications.onClicked.addListener(async (id) => {
+    if (!id.startsWith('plan-')) return;
+    await browser.notifications.clear(id);
+    await browser.tabs.create({ url: browser.runtime.getURL('/newtab.html#plan') });
+  });
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.settings) scheduleReminders();
+  });
+  browser.runtime.onInstalled.addListener(() => scheduleReminders());
+  browser.runtime.onStartup.addListener(() => scheduleReminders());
+  scheduleReminders();
 });

@@ -9,10 +9,12 @@
   import CardEditor from '@/ui/CardEditor.svelte';
   import QuickCapture from '@/ui/QuickCapture.svelte';
   import CapturesView from '@/ui/CapturesView.svelte';
+  import SettingsView from '@/ui/SettingsView.svelte';
   import { settings } from '@/core/settings.svelte';
   import Icon from '@/ui/Icon.svelte';
 
   onMount(() => {
+    if (location.hash === '#captures') ui.view = 'captures';
     const stopData = data.start();
     const stopSettings = settings.start();
     return () => (stopData(), stopSettings());
@@ -47,7 +49,7 @@
     {:else if ui.view === 'captures'}
       <CapturesView />
     {:else}
-      <p class="soft">Próximamente en esta fase.</p>
+      <SettingsView />
     {/if}
   </main>
 </div>

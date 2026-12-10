@@ -1,0 +1,110 @@
+<script lang="ts">
+  import { browser } from 'wxt/browser';
+  import { settings } from '@/core/settings.svelte';
+  import { downloadBlob, exportJSON, exportMarkdownFolder, importJSON, importMarkdownFolder, supportsFolders, type Counts } from '@/core/backup';
+  import { notifyPlan } from '@/core/reminders';
+  import Icon from './Icon.svelte';
+
+  let msg = $state('');
+  let error = $state(false);
+  let fileInput = $state<HTMLInputElement>();
+  const folders = supportsFolders();
+
+  const fmt = (c: Counts) => `${c.cards} cards, ${c.sessions} capturas, ${c.groups} proyectos/áreas`;
+  async function run(fn: () => Promise<string>) {
+    error = false;
+    msg = '';
+    try {
+      msg = await fn();
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return; // el usuario canceló el selector de carpeta
+      error = true;
+      msg = (e as Error).message;
+    }
+  }
+  const stamp = () => new Date().toISOString().slice(0, 10);
+
+  const doExportJSON = () =>
+    run(async () => {
+      const { blob, counts } = await exportJSON();
+      downloadBlob(`maison-${stamp()}.json`, blob);
+      return `Copia exportada: ${fmt(counts)}.`;
+    });
+  const doImportJSON = (e: Event) =>
+    run(async () => {
+      const input = e.currentTarget as HTMLInputElement;
+      const file = input.files?.[0];
+      if (!file) return '';
+      const text = await file.text();
+      input.value = '';
+      return `Importado: ${fmt(await importJSON(text))}.`;
+    });
+  const doExportMd = () => run(async () => `Carpeta escrita: ${fmt(await exportMarkdownFolder())}.`);
+  const doImportMd = () => run(async () => `Importado desde markdown: ${fmt(await importMarkdownFolder())}.`);
+  const testNotification = (slot: 'morning' | 'evening') =>
+    run(async () => {
+      await notifyPlan(slot);
+      return 'Notificación enviada. Si no la ves, revisa los permisos de notificaciones del sistema para Chrome.';
+    });
+</script>
+
+<div class="wrap">
+  <section>
+    <h2 class="serif">Recordatorios de planificación</h2>
+    <p class="soft">Te avisan con una notificación del sistema y con un aviso dentro de la pestaña nueva. Son opcionales: nunca obligan a nada.</p>
+    <div class="row">
+      <label class="chk"><input type="checkbox" checked={settings.value.morningEnabled} onchange={(e) => settings.update({ morningEnabled: e.currentTarget.checked })} /> Mañana</label>
+      <input class="field time" type="time" aria-label="Hora del recordatorio de la mañana" value={settings.value.morningTime} disabled={!settings.value.morningEnabled} onchange={(e) => e.currentTarget.value && settings.update({ morningTime: e.currentTarget.value })} />
+      <button class="btn ghost small" onclick={() => testNotification('morning')}>Probar</button>
+    </div>
+    <div class="row">
+      <label class="chk"><input type="checkbox" checked={settings.value.eveningEnabled} onchange={(e) => settings.update({ eveningEnabled: e.currentTarget.checked })} /> Noche</label>
+      <input class="field time" type="time" aria-label="Hora del recordatorio de la noche" value={settings.value.eveningTime} disabled={!settings.value.eveningEnabled} onchange={(e) => e.currentTarget.value && settings.update({ eveningTime: e.currentTarget.value })} />
+      <button class="btn ghost small" onclick={() => testNotification('evening')}>Probar</button>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="serif">Capturas</h2>
+    <label class="chk"><input type="checkbox" checked={settings.value.closeTabsAfterCapture} onchange={(e) => settings.update({ closeTabsAfterCapture: e.currentTarget.checked })} /> Cerrar las pestañas al capturarlas</label>
+    <p class="soft">Se omiten las pestañas ancladas y las que no son páginas web.</p>
+  </section>
+
+  <section>
+    <h2 class="serif">Atajo de teclado</h2>
+    <p>Captura rápida: <kbd>Alt+Shift+N</kbd>. Puedes cambiarlo en <code>chrome://extensions/shortcuts</code> (pega esa dirección en la barra del navegador).</p>
+  </section>
+
+  <section>
+    <h2 class="serif">Copia de seguridad</h2>
+    <p class="soft">Tus datos viven solo en este navegador. Exporta una copia de vez en cuando; al importar, lo que tenga el mismo identificador se sobrescribe y lo demás se conserva.</p>
+    <div class="row">
+      <button class="btn ghost" onclick={doExportJSON}><Icon name="download" size={15} /> Exportar copia (JSON)</button>
+      <button class="btn ghost" onclick={() => fileInput?.click()}><Icon name="upload" size={15} /> Importar copia (JSON)</button>
+      <input bind:this={fileInput} class="sr-only" type="file" accept="application/json,.json" aria-label="Archivo de copia JSON" onchange={doImportJSON} />
+    </div>
+    <div class="row">
+      {#if folders}
+        <button class="btn ghost" onclick={doExportMd}><Icon name="download" size={15} /> Exportar a carpeta de markdown</button>
+        <button class="btn ghost" onclick={doImportMd}><Icon name="upload" size={15} /> Importar desde carpeta de markdown</button>
+      {:else}
+        <span class="soft">Las carpetas de markdown requieren un navegador con la API de acceso a archivos (Chrome o Edge).</span>
+      {/if}
+    </div>
+    {#if msg}<p class="msg" class:err={error} role="status">{msg}</p>{/if}
+  </section>
+</div>
+
+<style>
+  .wrap { display: flex; flex-direction: column; gap: 22px; max-width: 720px; }
+  section { background: var(--paper); border: 1px solid var(--card-border); border-radius: 8px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+  h2 { margin: 0; font-size: 19px; }
+  p { margin: 0; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .chk { display: flex; align-items: center; gap: 8px; min-width: 90px; }
+  .time { width: 110px; }
+  kbd { background: var(--side); border-radius: 4px; padding: 1px 6px; font-size: 13px; }
+  code { background: var(--side); border-radius: 4px; padding: 1px 6px; font-size: 13px; }
+  .msg { color: var(--accent-ink); font-weight: 500; }
+  .msg.err { color: var(--danger); }
+</style>

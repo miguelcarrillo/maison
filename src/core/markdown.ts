@@ -1,0 +1,132 @@
+import type { Card, CaptureSession, DayPart, Group } from './models';
+
+// Formato de intercambio en markdown (SPEC §5): un .md por card con frontmatter YAML sencillo.
+// Solo se escribe/lee el subconjunto de YAML que usa Maison (clave: valor, listas y objetos en JSON).
+
+const PLAIN = /^[\p{L}\p{N} _./()+-]+$/u;
+const scalar = (v: string) => (PLAIN.test(v) && v === v.trim() && !/^(true|false|null|~|[\d.+-])/i.test(v) ? v : JSON.stringify(v));
+const iso = (ts: number) => new Date(ts).toISOString();
+
+export const slug = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50) || 'sin-titulo';
+
+export const cardFileName = (c: Card) => `${slug(c.title)}-${c.id.slice(0, 8)}.md`;
+export const sessionFileName = (s: CaptureSession) => `${new Date(s.createdAt).toISOString().slice(0, 10)}-${s.id.slice(0, 8)}.md`;
+
+export function cardToMarkdown(c: Card, groups: Map<string, Group>): string {
+  const l: string[] = ['---', `id: ${c.id}`, `type: ${c.type}`, `title: ${scalar(c.title)}`, `status: ${c.status}`];
+  const project = c.projectId && groups.get(c.projectId);
+  const area = c.areaId && groups.get(c.areaId);
+  if (project) l.push(`project: ${scalar(project.name)}`);
+  if (area) l.push(`area: ${scalar(area.name)}`);
+  if (c.tags.length) l.push(`tags: ${JSON.stringify(c.tags)}`);
+  if (c.priority?.manual) l.push(`priority: ${c.priority.manual}`);
+  if (c.dueDate) l.push(`due: ${c.dueDate}`);
+  if (c.plannedDate) l.push(`planned: ${c.plannedDate}`);
+  if (c.dayPart) l.push(`part: ${c.dayPart}`);
+  if (c.url) l.push(`url: ${JSON.stringify(c.url)}`);
+  if (c.links.length) l.push(`links: ${JSON.stringify(c.links.map((k) => ({ id: k.targetId, rel: k.rel })))}`);
+  if (Object.keys(c.custom).length) l.push(`custom: ${JSON.stringify(c.custom)}`);
+  l.push(`created: ${iso(c.createdAt)}`, `updated: ${iso(c.updatedAt)}`, `touched: ${iso(c.touchedAt)}`, '---', '');
+  return l.join('\n') + c.body + (c.body.endsWith('\n') || !c.body ? '' : '\n');
+}
+
+export function sessionToMarkdown(s: CaptureSession, links: Card[]): string {
+  const esc = (t: string) => t.replace(/[[\]\\]/g, (m) => '\\' + m);
+  const l = ['---', `id: ${s.id}`, 'type: session'];
+  if (s.title) l.push(`title: ${scalar(s.title)}`);
+  l.push(`created: ${iso(s.createdAt)}`, '---', '');
+  for (const c of links) l.push(`- [${esc(c.title)}](${c.url}) <!-- id:${c.id} -->`);
+  return l.join('\n') + '\n';
+}
+
+export interface ParsedFile {
+  meta: Record<string, string>;
+  body: string;
+}
+
+export function parseFrontmatter(text: string): ParsedFile | null {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
+  if (!m) return null;
+  const meta: Record<string, string> = {};
+  for (const line of m[1]!.split(/\r?\n/)) {
+    const kv = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
+    if (kv) meta[kv[1]!] = kv[2]!.trim();
+  }
+  return { meta, body: m[2]! };
+}
+
+const unquote = (v: string | undefined) => {
+  if (v === undefined || v === '') return undefined;
+  if (v.startsWith('"')) {
+    try { return JSON.parse(v) as string; } catch { return v; }
+  }
+  return v;
+};
+const json = <T>(v: string | undefined, fallback: T): T => {
+  if (!v) return fallback;
+  try { return JSON.parse(v) as T; } catch { return fallback; }
+};
+const time = (v: string | undefined, fallback: number) => {
+  const t = v ? Date.parse(v) : NaN;
+  return Number.isNaN(t) ? fallback : t;
+};
+
+export interface ParsedCard {
+  card: Card;
+  project?: string;
+  area?: string;
+}
+
+export function markdownToCard(text: string, fallbackTitle: string): ParsedCard | null {
+  const f = parseFrontmatter(text);
+  if (!f || f.meta.type === 'session') return null;
+  const m = f.meta;
+  const now = Date.now();
+  const type = (['task', 'note', 'question', 'resource'] as const).find((t) => t === m.type) ?? 'task';
+  const prio = Number(m.priority);
+  const body = f.body.replace(/^\n/, '');
+  const card: Card = {
+    id: m.id || crypto.randomUUID(),
+    type,
+    title: unquote(m.title) || fallbackTitle,
+    body,
+    createdAt: time(m.created, now),
+    updatedAt: time(m.updated, now),
+    touchedAt: time(m.touched, now),
+    status: (['open', 'done', 'archived'] as const).find((s) => s === m.status) ?? 'open',
+    tags: json<string[]>(m.tags, []),
+    links: json<{ id: string; rel: 'ref' | 'sibling' | 'child' }[]>(m.links, []).map((k) => ({ targetId: k.id, rel: k.rel })),
+    custom: json<Record<string, unknown>>(m.custom, {}),
+    priority: prio >= 1 && prio <= 5 ? { manual: prio as 1 } : undefined,
+    dueDate: m.due || undefined,
+    plannedDate: m.planned || undefined,
+    dayPart: (['morning', 'afternoon', 'evening'] as DayPart[]).find((p) => p === m.part),
+    url: unquote(m.url),
+  };
+  return { card, project: unquote(m.project), area: unquote(m.area) };
+}
+
+export interface ParsedSession {
+  session: CaptureSession;
+  links: { id: string; title: string; url: string }[];
+}
+
+export function markdownToSession(text: string): ParsedSession | null {
+  const f = parseFrontmatter(text);
+  if (!f || f.meta.type !== 'session') return null;
+  const created = time(f.meta.created, Date.now());
+  const session: CaptureSession = { id: f.meta.id || crypto.randomUUID(), createdAt: created, title: unquote(f.meta.title) };
+  const links: ParsedSession['links'] = [];
+  for (const line of f.body.split(/\r?\n/)) {
+    const m = /^- \[((?:\\.|[^\]\\])*)\]\((\S+)\)(?: <!-- id:(\S+) -->)?\s*$/.exec(line);
+    if (m) links.push({ id: m[3] || crypto.randomUUID(), title: m[1]!.replace(/\\(.)/g, '$1'), url: m[2]! });
+  }
+  return { session, links };
+}

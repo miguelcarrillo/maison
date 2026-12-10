@@ -1,6 +1,6 @@
 # Maison — SPEC (source of truth)
 
-> Versión: 1.0 · Fecha: 2026-12-10 · Estado: aprobado (pendiente de revisión del diseño visual)
+> Versión: 1.1 · Fecha: 2026-12-10 · Estado: **Fases 0 y 1 implementadas** (pendiente de uso real); Fase 2 siguiente
 > Regla: ningún cambio de alcance, modelo de datos o fases se implementa sin reflejarse primero aquí.
 
 ## 1. Propósito
@@ -143,26 +143,34 @@ Se **eliminan** como entidad separada: planificar = fijar `plannedDate` (+ `dayP
 
 ```md
 ---
-id: 01J...
+id: 6f1c0d3e-2b7a-4c1e-9a55-0d2f7e8b9c10
 type: task
+title: Cerrar el spec de Maison
 status: open
 project: Maison
-tags: [idea, ext]
+area: Trabajo
+tags: ["idea","ext"]
 priority: 3
 due: 2026-12-20
 planned: 2026-12-11
 part: morning
-created: 2026-12-10T09:00:00Z
-touched: 2026-12-10T09:30:00Z
-links: [01J..., 01K...]
+links: [{"id":"<id de otra card>","rel":"ref"}]
+created: 2026-12-10T09:00:00.000Z
+updated: 2026-12-10T09:20:00.000Z
+touched: 2026-12-10T09:30:00.000Z
 ---
 Cuerpo en markdown con [[Otra card]].
 ```
 
+Reglas del formato (implementado en `src/core/markdown.ts`): `title` va en el frontmatter; los valores con caracteres especiales y las listas/objetos (`tags`, `links`, `custom`) se escriben como JSON (que es YAML válido); `project` y `area` se guardan por **nombre** y se crean al importar si no existen; las fechas del calendario (`due`, `planned`) son `YYYY-MM-DD` y las marcas de tiempo son ISO 8601.
+
+Carpetas de exportación: `cards/<slug>-<id8>.md` y `sessions/<fecha>-<id8>.md`. El archivo de sesión lleva `type: session` y una lista `- [Título](url) <!-- id:<id> -->`.
+
 - **Enlaces en el cuerpo:** se escriben como `[[Título]]`. Al guardar se resuelven a `links[]` por id; al renombrar una card se reescriben los `[[...]]` de las que la referencian.
 - **Qué se gana:** portabilidad, legibilidad en Obsidian, diffs en git, sincronización simple por archivos.
 - **Qué se pierde / se vigila:** metadata relacional compleja (campos personalizados, prioridad calculada) depende de que el frontmatter la represente bien; títulos duplicados exigen desambiguación (se resuelve con `id` en el frontmatter y alias); no se usa markdown como almacenamiento primario en tiempo de ejecución.
-- **Sesiones de captura:** se exportan como un archivo por sesión con la lista de enlaces.
+- **Sesiones de captura:** se exportan como un archivo por sesión con la lista de enlaces; esos enlaces no se duplican como archivos de card.
+- **Copia completa:** además del markdown, se exporta/importa un JSON (`{app:'maison', version:1, cards, groups, sessions}`). Al importar se **fusiona por id** (lo que coincide se sobrescribe, lo demás se conserva).
 
 ## 6. Arquitectura técnica
 
@@ -204,11 +212,17 @@ maison/
 | D11 | Umbral por defecto del recordatorio de olvido: 7 días | 2026-12-10 |
 | D12 | Recordatorios por notificación del sistema y aviso en la pestaña, para evaluar cuál sirve más | 2026-12-10 |
 | D13 | `question` y `note` sin vista propia hasta la fase 2 | 2026-12-10 |
+| D14 | Bandeja = cards abiertas sin planificar **o planificadas en un día ya pasado** (no se pierden) | 2026-12-10 |
+| D15 | Los enlaces capturados (`resource` con `sessionId`) viven en Capturas; "Hacer card" los pasa a `task` y los quita de la sesión | 2026-12-10 |
+| D16 | Mini-OneTab omite pestañas ancladas, no http(s) y duplicadas; cerrar las pestañas al capturar es opcional (apagado por defecto) | 2026-12-10 |
+| D17 | Aviso de planificación dentro de la pestaña: visible desde la hora del recordatorio y hasta 6 h después, o con `#plan`; descartable por día | 2026-12-10 |
+| D18 | Búsqueda sin tildes ni mayúsculas (NFD) en Bandeja, Capturas y Cards | 2026-12-10 |
+| D19 | Sin FullCalendar: calendario propio por franjas con arrastre nativo (HTML5) | 2026-12-10 |
+| D20 | Fuentes empaquetadas con la extensión (sin red); iconos generados con `scripts/gen-icons.mjs` | 2026-12-10 |
 
 ## 9. Preguntas abiertas
 
-Sin preguntas abiertas a nivel de alcance. Pendientes menores:
-
-1. Aprobar el diseño visual de la fase 1 (`docs/design/`).
-2. Evaluar tras un mes de uso: qué canal de recordatorio sirve más (D12).
-3. Si el umbral de olvido de 7 días debe variar por prioridad (revisar en la fase 3).
+1. Evaluar tras un mes de uso: qué canal de recordatorio sirve más (D12) y si la ventana de 6 h del aviso (D17) es la adecuada.
+2. Si el umbral de olvido de 7 días debe variar por prioridad (revisar en la fase 3).
+3. Orden manual de cards dentro de una franja (hoy se ordenan por prioridad); decidir si hace falta al usar el calendario.
+4. Edición de proyectos/áreas (renombrar, archivar): hoy solo se crean y eliminan.
