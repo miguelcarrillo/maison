@@ -1,0 +1,150 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { data } from '@/core/store.svelte';
+  import { ui } from '@/core/ui-state.svelte';
+  import { db, newCard } from '@/core/db';
+  import { saveCard, removeCard, touchCard } from '@/core/repo';
+  import { PART_LABEL, type Card, type DayPart } from '@/core/models';
+  import Icon from './Icon.svelte';
+
+  const isNew = ui.editing === 'new';
+  let draft = $state<Card | null>(null);
+  let tagsText = $state('');
+  let titleEl = $state<HTMLInputElement>();
+
+  onMount(async () => {
+    if (isNew) {
+      draft = newCard({ title: '', ...(ui.editingDefaults as Partial<Card>) });
+    } else {
+      const c = await db.cards.get(ui.editing!);
+      if (!c) return close();
+      draft = $state.snapshot(c) as Card;
+      touchCard(c.id); // abrir el detalle cuenta como tocar la card
+    }
+    tagsText = draft.tags.join(', ');
+    titleEl?.focus();
+  });
+
+  const close = () => (ui.editing = null);
+  const projects = $derived(data.groups.filter((g) => g.kind === 'project'));
+  const areas = $derived(data.groups.filter((g) => g.kind === 'area'));
+
+  async function save() {
+    if (!draft) return;
+    draft.title = draft.title.trim();
+    if (!draft.title) return titleEl?.focus();
+    draft.tags = [...new Set(tagsText.split(/[,\s]+/).map((t) => t.replace(/^#/, '').trim()).filter(Boolean))];
+    if (!draft.plannedDate) draft.dayPart = undefined;
+    await saveCard($state.snapshot(draft) as Card);
+    close();
+  }
+  async function del() {
+    if (draft && confirm(`¿Eliminar "${draft.title || 'esta card'}"?`)) {
+      await removeCard(draft.id);
+      close();
+    }
+  }
+  function setPrio(n: 1 | 2 | 3 | 4 | 5 | undefined) {
+    if (draft) draft.priority = n ? { ...draft.priority, manual: n } : undefined;
+  }
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'Escape') close();
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save();
+  }
+</script>
+
+<svelte:window onkeydown={onKey} />
+
+<div class="overlay" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
+  <div class="dialog" role="dialog" aria-modal="true" aria-label={isNew ? 'Nueva card' : 'Editar card'}>
+    {#if draft}
+      <input class="title serif" bind:this={titleEl} placeholder="Título" aria-label="Título" bind:value={draft.title} />
+
+      <div class="kinds" role="group" aria-label="Tipo">
+        {#if draft.type === 'resource'}
+          <span class="chip on">Enlace</span>
+        {:else}
+          <button class="chip" class:on={draft.type === 'task'} onclick={() => draft && (draft.type = 'task')}>Tarea</button>
+          <button class="chip" class:on={draft.type === 'note'} onclick={() => draft && (draft.type = 'note')}>Nota</button>
+        {/if}
+        <span class="spacer"></span>
+        <label class="done"><input type="checkbox" checked={draft.status === 'done'} onchange={(e) => draft && (draft.status = e.currentTarget.checked ? 'done' : 'open')} /> Hecha</label>
+      </div>
+
+      {#if draft.type === 'resource'}
+        <label class="lbl">Enlace
+          <input class="field" bind:value={draft.url} placeholder="https://" />
+        </label>
+      {/if}
+
+      <label class="lbl">Notas (markdown)
+        <textarea class="field body" rows="7" bind:value={draft.body} placeholder="Escribe en markdown…"></textarea>
+      </label>
+
+      <div class="lbl">Prioridad
+        <div class="prios" role="group" aria-label="Prioridad">
+          {#each [1, 2, 3, 4, 5] as n}
+            <button class="p" style:background={`var(--p${n})`} class:sel={draft.priority?.manual === n} onclick={() => setPrio(n as 1)} aria-pressed={draft.priority?.manual === n}>P{n}</button>
+          {/each}
+          <button class="chip" onclick={() => setPrio(undefined)}>Sin prioridad</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <label class="lbl">Proyecto
+          <select class="field" bind:value={draft.projectId}>
+            <option value={undefined}>—</option>
+            {#each projects as g}<option value={g.id}>{g.name}</option>{/each}
+          </select>
+        </label>
+        <label class="lbl">Área
+          <select class="field" bind:value={draft.areaId}>
+            <option value={undefined}>—</option>
+            {#each areas as g}<option value={g.id}>{g.name}</option>{/each}
+          </select>
+        </label>
+        <label class="lbl">Tags
+          <input class="field" bind:value={tagsText} placeholder="idea, lectura" />
+        </label>
+        <label class="lbl">Fecha límite
+          <input class="field" type="date" bind:value={draft.dueDate} />
+        </label>
+        <label class="lbl">Planificada para
+          <input class="field" type="date" bind:value={draft.plannedDate} />
+        </label>
+        <label class="lbl">Franja
+          <select class="field" bind:value={draft.dayPart} disabled={!draft.plannedDate}>
+            <option value={undefined}>Sin franja</option>
+            {#each Object.entries(PART_LABEL) as [k, label]}<option value={k as DayPart}>{label}</option>{/each}
+          </select>
+        </label>
+      </div>
+
+      <div class="actions">
+        {#if !isNew}<button class="btn danger" onclick={del}><Icon name="trash" size={15} /> Eliminar</button>{/if}
+        <span class="spacer"></span>
+        <button class="btn ghost" onclick={close}>Cancelar</button>
+        <button class="btn" onclick={save}>Guardar <span class="kbd">Ctrl+Enter</span></button>
+      </div>
+    {/if}
+  </div>
+</div>
+
+<style>
+  .overlay { position: fixed; inset: 0; background: rgba(36, 48, 40, 0.38); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; overflow-y: auto; z-index: 50; }
+  .dialog { width: 680px; max-width: 100%; background: var(--panel); border-radius: 10px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 50px rgba(36, 48, 40, 0.25); }
+  .title { border: 0; border-bottom: 1px solid var(--line); background: transparent; font-size: 24px; padding: 4px 0 8px; outline: none; width: 100%; }
+  .title:focus { border-color: var(--accent); }
+  .kinds { display: flex; gap: 6px; align-items: center; }
+  .spacer { flex: 1; }
+  .done { display: flex; align-items: center; gap: 6px; }
+  .lbl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--soft); }
+  .lbl .field { color: var(--ink); font-size: 14px; }
+  .body { resize: vertical; line-height: 1.5; }
+  .prios { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .p { border: 2px solid transparent; border-radius: 4px; padding: 3px 10px; font-weight: 700; color: #1f1510; }
+  .p.sel { border-color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+  .actions { display: flex; gap: 8px; align-items: center; }
+  .kbd { font-size: 11px; background: rgba(255, 255, 255, 0.2); border-radius: 3px; padding: 1px 6px; }
+</style>

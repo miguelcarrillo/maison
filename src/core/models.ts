@@ -31,3 +31,31 @@ export interface Card {
 
   custom: Record<string, unknown>;
 }
+
+export interface Group {
+  id: string;
+  kind: 'project' | 'area';
+  name: string;
+  areaId?: string; // un proyecto puede pertenecer a un área
+  archived: boolean;
+  createdAt: number;
+}
+
+/** Agrupador de la captura de pestañas (mini-OneTab). Los enlaces son cards `resource` con `sessionId`. */
+export interface CaptureSession {
+  id: string;
+  createdAt: number;
+  title?: string;
+}
+
+export const KIND_LABEL: Record<CardType, string> = {
+  task: 'Tarea',
+  note: 'Nota',
+  question: 'Pregunta',
+  resource: 'Enlace',
+};
+export const PART_LABEL: Record<DayPart, string> = {
+  morning: 'Mañana',
+  afternoon: 'Tarde',
+  evening: 'Noche',
+};

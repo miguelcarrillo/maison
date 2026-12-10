@@ -1,0 +1,43 @@
+import { liveQuery } from 'dexie';
+import { db } from './db';
+import type { Card, CaptureSession, Group } from './models';
+
+/** Estado reactivo global alimentado por Dexie (consultas en vivo). */
+class Data {
+  cards = $state.raw<Card[]>([]);
+  groups = $state.raw<Group[]>([]);
+  sessions = $state.raw<CaptureSession[]>([]);
+  ready = $state(false);
+
+  groupsById = $derived(new Map(this.groups.map((g) => [g.id, g])));
+
+  start(): () => void {
+    const subs = [
+      liveQuery(() => db.cards.toArray()).subscribe({
+        next: (v) => {
+          this.cards = v;
+          this.ready = true;
+        },
+        error: (e) => console.error('Maison: error leyendo cards', e),
+      }),
+      liveQuery(() => db.groups.orderBy('name').toArray()).subscribe({
+        next: (v) => (this.groups = v.filter((g) => !g.archived)),
+        error: (e) => console.error('Maison: error leyendo grupos', e),
+      }),
+      liveQuery(() => db.sessions.orderBy('createdAt').reverse().toArray()).subscribe({
+        next: (v) => (this.sessions = v),
+        error: (e) => console.error('Maison: error leyendo sesiones', e),
+      }),
+    ];
+    return () => subs.forEach((s) => s.unsubscribe());
+  }
+
+  /** "Proyecto" o "Área" de la card, para mostrar en listas. */
+  groupLabel(c: Card): string {
+    const p = c.projectId && this.groupsById.get(c.projectId);
+    const a = c.areaId && this.groupsById.get(c.areaId);
+    return (p && p.name) || (a && a.name) || '';
+  }
+}
+
+export const data = new Data();

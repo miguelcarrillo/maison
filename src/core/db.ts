@@ -1,13 +1,20 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Card } from './models';
+import type { Card, CaptureSession, Group } from './models';
 
 export const db = new Dexie('maison') as Dexie & {
   cards: EntityTable<Card, 'id'>;
+  groups: EntityTable<Group, 'id'>;
+  sessions: EntityTable<CaptureSession, 'id'>;
 };
 
+// Solo se indexa lo que se consulta (SPEC §4).
 db.version(1).stores({
-  // Solo se indexa lo que se consulta (SPEC §4).
   cards: 'id, type, status, plannedDate, touchedAt, projectId, areaId, sessionId, *tags',
+});
+db.version(2).stores({
+  cards: 'id, type, status, plannedDate, touchedAt, createdAt, projectId, areaId, sessionId, *tags',
+  groups: 'id, kind, name',
+  sessions: 'id, createdAt',
 });
 
 export function newCard(partial: Partial<Card> & Pick<Card, 'title'>): Card {
