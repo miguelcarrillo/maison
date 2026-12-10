@@ -41,6 +41,23 @@ export async function addGroup(kind: Group['kind'], name: string): Promise<Group
   return g;
 }
 
+export const updateGroup = (id: string, patch: Partial<Group>) => db.groups.update(id, patch);
+
+export const archiveGroup = (id: string) => db.groups.update(id, { archived: true, archivedAt: Date.now() });
+
+export const restoreGroup = (id: string) => db.groups.update(id, { archived: false, archivedAt: undefined });
+
+/** Renombra evitando duplicados dentro del mismo tipo. Devuelve false si el nombre ya existe o está vacío. */
+export async function renameGroup(g: Group, name: string): Promise<boolean> {
+  name = name.trim();
+  if (!name) return false;
+  if (name === g.name) return true;
+  const dup = await db.groups.where('kind').equals(g.kind).filter((x) => x.id !== g.id && x.name.toLowerCase() === name.toLowerCase()).first();
+  if (dup) return false;
+  await db.groups.update(g.id, { name });
+  return true;
+}
+
 export async function removeGroup(g: Group) {
   const field = g.kind === 'project' ? 'projectId' : 'areaId';
   await db.transaction('rw', db.cards, db.groups, async () => {

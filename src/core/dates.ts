@@ -53,3 +53,6 @@ export function formatDateTime(ts: number): string {
   if (day === addDays(todayISO(), -1)) return `Ayer · ${t}`;
   return `${shortDate(day)} · ${t}`;
 }
+
+/** Días enteros desde `from` hasta `to` (negativo si `to` ya pasó). */
+export const daysBetween = (from: string, to: string) => Math.round((parseISO(to).getTime() - parseISO(from).getTime()) / 86400000);

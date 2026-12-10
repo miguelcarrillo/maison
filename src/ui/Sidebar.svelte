@@ -1,7 +1,7 @@
 <script lang="ts">
   import { data } from '@/core/store.svelte';
   import { ui, type View } from '@/core/ui-state.svelte';
-  import { addGroup, removeGroup } from '@/core/repo';
+  import { addGroup } from '@/core/repo';
   import { todayISO } from '@/core/dates';
   import { isSessionLink } from '@/core/selectors';
   import type { Group } from '@/core/models';
@@ -23,16 +23,7 @@
     adding = null;
     name = '';
   }
-  function openGroup(g: Group) {
-    ui.cardsFilter = g.id;
-    ui.view = 'cards';
-  }
-  async function del(g: Group) {
-    if (confirm(`¿Eliminar "${g.name}"? Las cards no se borran, solo pierden esta etiqueta.`)) {
-      if (ui.cardsFilter === g.id) ui.cardsFilter = 'all';
-      await removeGroup(g);
-    }
-  }
+  const openGroup = (g: Group) => ui.openGroup(g.id);
   function go(v: View) {
     ui.view = v;
     if (v === 'cards') ui.cardsFilter = 'all';
@@ -54,13 +45,12 @@
       </button>
     </div>
     {#each list as g (g.id)}
-      <div class="grow" class:active={ui.view === 'cards' && ui.cardsFilter === g.id}>
+      <div class="grow" class:active={ui.view === 'group' && ui.groupId === g.id}>
         <button class="gbtn" onclick={() => openGroup(g)}>
           <Icon name={kind === 'project' ? 'folder' : 'area'} size={15} />
           <span class="gname">{g.name}</span>
           <span class="gcount">{countOf(g) || ''}</span>
         </button>
-        <button class="icon-btn gdel" aria-label={`Eliminar ${g.name}`} title="Eliminar" onclick={() => del(g)}><Icon name="x" size={12} stroke={2} /></button>
       </div>
     {/each}
     {#if adding === kind}
@@ -95,6 +85,10 @@
 
   {@render groupList('Proyectos', 'project', projects)}
   {@render groupList('Áreas', 'area', areas)}
+
+  <button class="nav" class:on={ui.view === 'archive'} onclick={() => go('archive')}>
+    <Icon name="archive" size={17} /><span>Archivo</span><span class="n">{data.archivedGroups.length || ''}</span>
+  </button>
 
   <div class="group future">
     <div class="gtitle"><span>Próximamente</span></div>
@@ -132,8 +126,6 @@
   .gbtn :global(svg) { color: var(--soft); flex: none; }
   .gname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gcount { font-size: 12px; color: var(--soft); }
-  .gdel { opacity: 0; width: 22px; height: 22px; }
-  .grow:hover .gdel, .gdel:focus-visible { opacity: 1; }
   .add { padding: 2px 4px 2px 10px; }
   .add .field { padding: 5px 8px; font-size: 13px; }
   .none { padding: 3px 10px; color: var(--soft); font-size: 12px; }

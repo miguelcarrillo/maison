@@ -1,6 +1,6 @@
 import { addDays, todayISO, weekStart } from './dates';
 
-export type View = 'today' | 'cards' | 'captures' | 'settings';
+export type View = 'today' | 'cards' | 'captures' | 'settings' | 'group' | 'archive';
 
 class UiState {
   view = $state<View>('today');
@@ -9,6 +9,8 @@ class UiState {
   editingDefaults = $state<Record<string, unknown>>({});
   quickOpen = $state(false);
   cardsFilter = $state<string>('all'); // 'all' | id de grupo
+  /** Proyecto/área abierto en la vista de detalle. */
+  groupId = $state<string | null>(null);
   selectedDay = $state(todayISO());
   weekStart = $state(weekStart(todayISO()));
 
@@ -18,6 +20,10 @@ class UiState {
   create(defaults: Record<string, unknown> = {}) {
     this.editingDefaults = defaults;
     this.editing = 'new';
+  }
+  openGroup(id: string) {
+    this.groupId = id;
+    this.view = 'group';
   }
   selectDay(day: string) {
     this.selectedDay = day;

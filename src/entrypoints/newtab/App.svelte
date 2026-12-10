@@ -9,6 +9,8 @@
   import CardEditor from '@/ui/CardEditor.svelte';
   import QuickCapture from '@/ui/QuickCapture.svelte';
   import CapturesView from '@/ui/CapturesView.svelte';
+  import GroupView from '@/ui/GroupView.svelte';
+  import ArchiveView from '@/ui/ArchiveView.svelte';
   import SettingsView from '@/ui/SettingsView.svelte';
   import { settings } from '@/core/settings.svelte';
   import Icon from '@/ui/Icon.svelte';
@@ -21,7 +23,7 @@
   });
 
   const title = $derived(
-    ui.view === 'today' ? greeting() : ui.view === 'cards' ? 'Cards' : ui.view === 'captures' ? 'Capturas' : 'Ajustes',
+    ui.view === 'today' ? greeting() : ui.view === 'cards' ? 'Cards' : ui.view === 'captures' ? 'Capturas' : ui.view === 'archive' ? 'Archivo' : ui.view === 'group' ? (data.groupsById.get(ui.groupId ?? '')?.kind === 'area' ? 'Área' : 'Proyecto') : 'Ajustes',
   );
 </script>
 
@@ -46,6 +48,10 @@
       <TodayView />
     {:else if ui.view === 'cards'}
       <CardsView />
+    {:else if ui.view === 'group'}
+      <GroupView />
+    {:else if ui.view === 'archive'}
+      <ArchiveView />
     {:else if ui.view === 'captures'}
       <CapturesView />
     {:else}

@@ -37,6 +37,48 @@ export function cardToMarkdown(c: Card, groups: Map<string, Group>): string {
   return l.join('\n') + c.body + (c.body.endsWith('\n') || !c.body ? '' : '\n');
 }
 
+export const groupFileName = (g: Group) => `${slug(g.name)}.md`;
+
+/** Proyecto/área como nota: alcance o descripción en el cuerpo, resto en frontmatter. */
+export function groupToMarkdown(g: Group, groups: Map<string, Group>): string {
+  const l = ['---', `id: ${g.id}`, `type: ${g.kind}`, `name: ${scalar(g.name)}`];
+  const area = g.areaId && groups.get(g.areaId);
+  if (area) l.push(`area: ${scalar(area.name)}`);
+  if (g.dueDate) l.push(`due: ${g.dueDate}`);
+  if (g.archived) l.push('archived: true');
+  l.push(`created: ${iso(g.createdAt)}`);
+  if (g.archivedAt) l.push(`archivedAt: ${iso(g.archivedAt)}`);
+  l.push('---', '');
+  const text = (g.kind === 'project' ? g.scope : g.description) ?? '';
+  return l.join('\n') + text + (text && !text.endsWith('\n') ? '\n' : '');
+}
+
+export interface ParsedGroup {
+  kind: Group['kind'];
+  name: string;
+  area?: string;
+  text?: string;
+  dueDate?: string;
+  archived: boolean;
+  archivedAt?: number;
+}
+
+export function markdownToGroup(text: string, fallbackName: string): ParsedGroup | null {
+  const f = parseFrontmatter(text);
+  if (!f || (f.meta.type !== 'project' && f.meta.type !== 'area')) return null;
+  const m = f.meta;
+  const body = f.body.replace(/^\n/, '').trim();
+  return {
+    kind: m.type as Group['kind'],
+    name: unquote(m.name) || fallbackName,
+    area: unquote(m.area),
+    text: body || undefined,
+    dueDate: m.due || undefined,
+    archived: m.archived === 'true',
+    archivedAt: m.archivedAt ? time(m.archivedAt, Date.now()) : undefined,
+  };
+}
+
 export function sessionToMarkdown(s: CaptureSession, links: Card[]): string {
   const esc = (t: string) => t.replace(/[[\]\\]/g, (m) => '\\' + m);
   const l = ['---', `id: ${s.id}`, 'type: session'];
@@ -86,7 +128,7 @@ export interface ParsedCard {
 
 export function markdownToCard(text: string, fallbackTitle: string): ParsedCard | null {
   const f = parseFrontmatter(text);
-  if (!f || f.meta.type === 'session') return null;
+  if (!f || f.meta.type === 'session' || f.meta.type === 'project' || f.meta.type === 'area') return null;
   const m = f.meta;
   const now = Date.now();
   const type = (['task', 'note', 'question', 'resource'] as const).find((t) => t === m.type) ?? 'task';

@@ -37,7 +37,11 @@ export interface Group {
   kind: 'project' | 'area';
   name: string;
   areaId?: string; // un proyecto puede pertenecer a un área
+  description?: string; // área: proceso continuo que se quiere mejorar o atender
+  scope?: string; // proyecto: alcance / objetivo concreto
+  dueDate?: string; // proyecto: fecha tentativa de finalización (YYYY-MM-DD)
   archived: boolean;
+  archivedAt?: number;
   createdAt: number;
 }
 

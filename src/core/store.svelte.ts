@@ -5,11 +5,14 @@ import type { Card, CaptureSession, Group } from './models';
 /** Estado reactivo global alimentado por Dexie (consultas en vivo). */
 class Data {
   cards = $state.raw<Card[]>([]);
-  groups = $state.raw<Group[]>([]);
+  /** Todos los grupos, archivados incluidos. */
+  allGroups = $state.raw<Group[]>([]);
+  groups = $derived(this.allGroups.filter((g) => !g.archived));
+  archivedGroups = $derived(this.allGroups.filter((g) => g.archived));
   sessions = $state.raw<CaptureSession[]>([]);
   ready = $state(false);
 
-  groupsById = $derived(new Map(this.groups.map((g) => [g.id, g])));
+  groupsById = $derived(new Map(this.allGroups.map((g) => [g.id, g])));
 
   start(): () => void {
     const subs = [
@@ -21,7 +24,7 @@ class Data {
         error: (e) => console.error('Maison: error leyendo cards', e),
       }),
       liveQuery(() => db.groups.orderBy('name').toArray()).subscribe({
-        next: (v) => (this.groups = v.filter((g) => !g.archived)),
+        next: (v) => (this.allGroups = v),
         error: (e) => console.error('Maison: error leyendo grupos', e),
       }),
       liveQuery(() => db.sessions.orderBy('createdAt').reverse().toArray()).subscribe({

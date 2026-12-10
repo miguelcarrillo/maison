@@ -26,8 +26,11 @@
   });
 
   const close = () => (ui.editing = null);
-  const projects = $derived(data.groups.filter((g) => g.kind === 'project'));
-  const areas = $derived(data.groups.filter((g) => g.kind === 'area'));
+  // Un grupo archivado solo se ofrece si la card ya lo tiene asignado.
+  const options = (kind: 'project' | 'area', current?: string) =>
+    data.allGroups.filter((g) => g.kind === kind && (!g.archived || g.id === current));
+  const projects = $derived(options('project', draft?.projectId));
+  const areas = $derived(options('area', draft?.areaId));
 
   async function save() {
     if (!draft) return;

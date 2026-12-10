@@ -24,6 +24,7 @@
     download: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
     upload: '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+    archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M10 13h4"/>',
     chat: '<path d="M4 5h16v11H9l-5 4V5z"/>',
     book: '<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13"/>',
   };

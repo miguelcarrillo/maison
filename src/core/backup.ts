@@ -1,6 +1,6 @@
 import { db } from './db';
 import type { Card, CaptureSession, Group } from './models';
-import { cardFileName, cardToMarkdown, markdownToCard, markdownToSession, sessionFileName, sessionToMarkdown } from './markdown';
+import { cardFileName, cardToMarkdown, groupFileName, groupToMarkdown, markdownToCard, markdownToGroup, markdownToSession, sessionFileName, sessionToMarkdown } from './markdown';
 import { addGroup } from './repo';
 
 export interface Counts {
@@ -68,6 +68,11 @@ export async function exportMarkdownFolder(): Promise<Counts> {
   const byId = new Map(groups.map((g) => [g.id, g]));
   const cardsDir = await root.getDirectoryHandle('cards', { create: true });
   const sessionsDir = await root.getDirectoryHandle('sessions', { create: true });
+  const groupDirs = {
+    project: await root.getDirectoryHandle('projects', { create: true }),
+    area: await root.getDirectoryHandle('areas', { create: true }),
+  };
+  for (const g of groups) await writeFile(groupDirs[g.kind], groupFileName(g), groupToMarkdown(g, byId));
   let nCards = 0;
   for (const c of cards.filter((c) => !(c.type === 'resource' && c.sessionId))) {
     await writeFile(cardsDir, cardFileName(c), cardToMarkdown(c, byId));
@@ -105,6 +110,17 @@ export async function importMarkdownFolder(): Promise<Counts> {
   };
   for await (const { name, handle } of walk(root)) {
     const text = await (await handle.getFile()).text();
+    const pg = markdownToGroup(text, name.replace(/\.md$/i, ''));
+    if (pg) {
+      const id = await groupId(pg.kind, pg.name);
+      const areaId = pg.kind === 'project' ? await groupId('area', pg.area) : undefined;
+      await db.groups.update(id!, {
+        ...(pg.kind === 'project' ? { scope: pg.text, dueDate: pg.dueDate, areaId } : { description: pg.text }),
+        archived: pg.archived,
+        archivedAt: pg.archivedAt,
+      });
+      continue;
+    }
     const session = markdownToSession(text);
     if (session) {
       const now = Date.now();
