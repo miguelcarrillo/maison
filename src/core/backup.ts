@@ -1,5 +1,5 @@
 import { db } from './db';
-import type { Card, CaptureSession, FieldDef, Group } from './models';
+import type { Card, CaptureSession, FieldDef, Group, PomodoroLog } from './models';
 import { cardFileName, cardToMarkdown, fieldFileName, fieldToMarkdown, groupFileName, groupToMarkdown, markdownToCard, markdownToField, markdownToGroup, markdownToSession, sessionFileName, sessionToMarkdown } from './markdown';
 import { addGroup } from './repo';
 import { linksFromFiles, linksToFiles, titleIndex } from './links';
@@ -13,8 +13,8 @@ export interface Counts {
 // ---------- JSON (copia completa) ----------
 
 export async function exportJSON(): Promise<{ blob: Blob; counts: Counts }> {
-  const [cards, groups, sessions, fields] = await Promise.all([db.cards.toArray(), db.groups.toArray(), db.sessions.toArray(), db.fields.toArray()]);
-  const payload = { app: 'maison', version: 1, exportedAt: new Date().toISOString(), cards, groups, sessions, fields };
+  const [cards, groups, sessions, fields, pomodoros] = await Promise.all([db.cards.toArray(), db.groups.toArray(), db.sessions.toArray(), db.fields.toArray(), db.pomodoros.toArray()]);
+  const payload = { app: 'maison', version: 1, exportedAt: new Date().toISOString(), cards, groups, sessions, fields, pomodoros };
   return {
     blob: new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
     counts: { cards: cards.length, groups: groups.length, sessions: sessions.length },
@@ -36,7 +36,9 @@ export async function importJSON(text: string): Promise<Counts> {
   const groups: Group[] = (data.groups ?? []).filter((g: any) => isStr(g?.id) && isStr(g?.name) && isStr(g?.kind));
   const sessions: CaptureSession[] = (data.sessions ?? []).filter((s: any) => isStr(s?.id));
   const fields: FieldDef[] = (data.fields ?? []).filter((f: any) => isStr(f?.id) && isStr(f?.name) && isStr(f?.kind));
-  await db.transaction('rw', db.cards, db.groups, db.sessions, db.fields, async () => {
+  const pomodoros: PomodoroLog[] = (data.pomodoros ?? []).filter((p: any) => isStr(p?.id) && typeof p?.startedAt === 'number');
+  await db.transaction('rw', [db.cards, db.groups, db.sessions, db.fields, db.pomodoros], async () => {
+    await db.pomodoros.bulkPut(pomodoros);
     await db.fields.bulkPut(fields);
     await db.groups.bulkPut(groups);
     await db.sessions.bulkPut(sessions);

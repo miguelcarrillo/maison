@@ -2,13 +2,15 @@
 
 Homepage personal como extensión de Chrome (MV3). Fuente de verdad del producto: [SPEC.md](SPEC.md). Diseño visual: [docs/design/](docs/design/README.md).
 
-## Qué hace (Fase 1)
+## Qué hace (Fases 1 y 2)
 
-- **Hoy:** calendario por franjas (Mañana/Tarde/Noche) con arrastrar y soltar desde la **Bandeja**.
-- **Cards:** tareas y notas en markdown con prioridad 1–5, proyecto/área (P.A.R.A.), tags y fechas.
-- **Captura rápida:** `Alt+Shift+A` abre una ventana mínima; admite `!3` (prioridad) y `#tag`.
+- **Hoy:** calendario por franjas (Mañana/Tarde/Noche) con arrastrar y soltar desde la **Bandeja**, y un **pomodoro** vinculado a una card y a su franja.
+- **Cards:** tareas, notas, preguntas y enlaces en markdown con prioridad 1–5, tags, fechas, **enlaces `[[...]]` con backlinks** y **campos personalizados**.
+- **P.A.R.A. simplificado:** proyectos con alcance y fecha tentativa, áreas con descripción y vista de **Archivo**.
+- **Preguntas:** vista de preguntas sin responder (escribe `¿…?` en la captura rápida).
+- **Captura rápida:** `Alt+Shift+A` (configurable) abre una ventana mínima; admite `!3` (prioridad) y `#tag`.
 - **Capturas (mini-OneTab):** clic en el icono de la extensión para guardar las pestañas de la ventana como sesión.
-- **Recordatorios** de planificación (mañana/noche) y **copia de seguridad** (JSON y carpeta de markdown) en Ajustes.
+- **Recordatorios** de planificación (mañana/noche) y **copia de seguridad** (JSON y carpeta de markdown compatible con Obsidian/Foam) en Ajustes.
 
 ## Desarrollo
 

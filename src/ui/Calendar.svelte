@@ -5,6 +5,8 @@
   import { byPriority } from '@/core/selectors';
   import { DAY_NAMES, isoWeek, monthTitle, parseISO, todayISO, weekDays } from '@/core/dates';
   import { KIND_LABEL, PART_LABEL, type Card, type DayPart } from '@/core/models';
+  import { pomodoro } from '@/core/pomodoro.svelte';
+  import { countsByCard, startTimer } from '@/core/pomodoro';
   import Icon from './Icon.svelte';
   import PriorityPill from './PriorityPill.svelte';
 
@@ -47,6 +49,7 @@
   }
   const weekLabel = $derived(`Semana ${isoWeek(ui.weekStart)}`);
   const month = $derived(monthTitle(days[3]!));
+  const pomos = $derived(countsByCard(data.pomodoros));
   const dayNum = (d: string) => parseISO(d).getDate();
 </script>
 
@@ -60,7 +63,10 @@
       <PriorityPill prio={c.priority?.manual} size="lg" />
     </div>
     <div class="r2">
-      <span class="meta">{[data.groupLabel(c), KIND_LABEL[c.type]].filter(Boolean).join(' · ')}</span>
+      <span class="meta">{[data.groupLabel(c), KIND_LABEL[c.type], pomos.get(c.id) ? `${pomos.get(c.id)!.n} ${pomos.get(c.id)!.n === 1 ? 'pomodoro' : 'pomodoros'}` : ''].filter(Boolean).join(' · ')}</span>
+      {#if c.status === 'open' && !pomodoro.state}
+        <button class="icon-btn" aria-label="Enfocar con pomodoro" title="Enfocar con pomodoro" onclick={() => startTimer('focus', c.id)}><Icon name="clock" size={14} stroke={2} /></button>
+      {/if}
       <button class="icon-btn" aria-label="Devolver a la bandeja" title="Devolver a la bandeja" onclick={() => planCard(c.id, undefined, undefined)}>
         <Icon name="undo" size={14} stroke={2} />
       </button>

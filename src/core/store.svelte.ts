@@ -1,6 +1,6 @@
 import { liveQuery } from 'dexie';
 import { db } from './db';
-import type { Card, CaptureSession, FieldDef, Group } from './models';
+import type { Card, CaptureSession, FieldDef, Group, PomodoroLog } from './models';
 
 /** Estado reactivo global alimentado por Dexie (consultas en vivo). */
 class Data {
@@ -11,6 +11,7 @@ class Data {
   archivedGroups = $derived(this.allGroups.filter((g) => g.archived));
   sessions = $state.raw<CaptureSession[]>([]);
   fields = $state.raw<FieldDef[]>([]);
+  pomodoros = $state.raw<PomodoroLog[]>([]);
   ready = $state(false);
 
   fieldsById = $derived(new Map(this.fields.map((f) => [f.id, f])));
@@ -32,6 +33,10 @@ class Data {
       liveQuery(() => db.fields.orderBy('name').toArray()).subscribe({
         next: (v) => (this.fields = v),
         error: (e) => console.error('Maison: error leyendo campos', e),
+      }),
+      liveQuery(() => db.pomodoros.toArray()).subscribe({
+        next: (v) => (this.pomodoros = v),
+        error: (e) => console.error('Maison: error leyendo pomodoros', e),
       }),
       liveQuery(() => db.sessions.orderBy('createdAt').reverse().toArray()).subscribe({
         next: (v) => (this.sessions = v),

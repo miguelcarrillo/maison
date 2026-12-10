@@ -1,11 +1,12 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Card, CaptureSession, FieldDef, Group } from './models';
+import type { Card, CaptureSession, FieldDef, Group, PomodoroLog } from './models';
 
 export const db = new Dexie('maison') as Dexie & {
   cards: EntityTable<Card, 'id'>;
   groups: EntityTable<Group, 'id'>;
   sessions: EntityTable<CaptureSession, 'id'>;
   fields: EntityTable<FieldDef, 'id'>;
+  pomodoros: EntityTable<PomodoroLog, 'id'>;
 };
 
 // Solo se indexa lo que se consulta (SPEC §4).
@@ -19,6 +20,9 @@ db.version(2).stores({
 });
 db.version(3).stores({
   fields: 'id, name',
+});
+db.version(4).stores({
+  pomodoros: 'id, cardId, startedAt',
 });
 
 export function newCard(partial: Partial<Card> & Pick<Card, 'title'>): Card {

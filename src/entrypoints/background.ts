@@ -1,6 +1,7 @@
 import { captureTabs } from '@/core/capture';
 import { getSettings } from '@/core/settings';
 import { handleAlarm, notifyPlan, scheduleReminders } from '@/core/reminders';
+import { ALARM as POMO_ALARM, completeIfDue, notifyPomodoro } from '@/core/pomodoro';
 
 export default defineBackground(() => {
   // Atajo global de captura rápida (Alt+Shift+A por defecto): ventana pequeña independiente de la pestaña nueva.
@@ -29,6 +30,11 @@ export default defineBackground(() => {
 
   // Recordatorios de planificación (mañana y/o noche): notificación del sistema.
   browser.alarms.onAlarm.addListener(async (alarm) => {
+    if (alarm.name === POMO_ALARM) {
+      const done = await completeIfDue();
+      if (done) await notifyPomodoro(done);
+      return;
+    }
     const slot = handleAlarm(alarm.name);
     if (!slot) return;
     try {
@@ -38,9 +44,9 @@ export default defineBackground(() => {
     }
   });
   browser.notifications.onClicked.addListener(async (id) => {
-    if (!id.startsWith('plan-')) return;
+    if (!id.startsWith('plan-') && !id.startsWith('pomo-')) return;
     await browser.notifications.clear(id);
-    await browser.tabs.create({ url: browser.runtime.getURL('/newtab.html#plan') });
+    await browser.tabs.create({ url: browser.runtime.getURL(id.startsWith('plan-') ? '/newtab.html#plan' : '/newtab.html') });
   });
   browser.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.settings) scheduleReminders();

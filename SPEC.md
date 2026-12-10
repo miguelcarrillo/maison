@@ -145,6 +145,12 @@ interface FieldDef {
 }
 ```
 
+### 4.4b Pomodoro
+```ts
+interface PomodoroLog { id: string; cardId?: string; dayPart: DayPart; startedAt: number; endedAt: number; plannedMs: number; completed: boolean; }
+```
+El temporizador en curso vive en `chrome.storage.local` (`phase`, `startedAt`, `durationMs`, `cardId`, `dayPart`): nunca hay un contador vivo, el tiempo restante se calcula con marcas de tiempo y una `chrome.alarms` cierra el bloque (y notifica) aunque no haya pestañas abiertas. La pestaña lo cierra como respaldo si la alarma no lo hizo. Detener antes de 1 min no registra nada; después, registra un bloque interrumpido. Un bloque cuenta en la franja planificada de la card (si es de hoy) o, si no, en la de la hora actual (mañana <12, tarde <18). Duraciones configurables (25/5 por defecto).
+
 ### 4.5 Qué cuenta como "tocar" una card
 Actualiza `touchedAt`: editar título/cuerpo/metadata, marcar como hecha, planificarla en un día, abrir su detalle, añadir un enlace entrante. No lo actualiza: verla en una lista, que otra automatización la reordene.
 
@@ -236,6 +242,9 @@ maison/
 | D21 | P.A.R.A. simplificado: proyecto con alcance y fecha tentativa, área con descripción, vista Archivo; sin pestaña de Recursos (son cards `resource`) | 2026-12-10 |
 | D22 | Carpeta de markdown compatible con Obsidian y Foam (enlaces por nombre de archivo, frontmatter estándar) | 2026-12-10 |
 | D23 | Enlaces `[[Título]]` guardados en el cuerpo y resueltos por título (sin tildes); `Card.links` guarda los resueltos al guardar; al renombrar una card se reescriben los enlaces de las demás; backlinks calculados al vuelo. En la carpeta markdown se escriben como `[[archivo\|Título]]` y se revierten al importar | 2026-12-10 |
+| D24 | Pomodoro por marcas de tiempo + alarma del navegador; registro por card y franja; descanso opcional tras cada bloque | 2026-12-10 |
+| D25 | Campos personalizados: definición global (nombre, razón de ser, tipo) y valor solo en las cards que lo añaden; en markdown se escriben por nombre y hay un archivo por campo en `fields/` | 2026-12-10 |
+| D26 | Las preguntas (`question`) no entran en la Bandeja: tienen su vista; texto con forma de pregunta se captura como pregunta | 2026-12-10 |
 | D20 | Fuentes empaquetadas con la extensión (sin red); iconos generados con `scripts/gen-icons.mjs` | 2026-12-10 |
 
 ## 9. Preguntas abiertas

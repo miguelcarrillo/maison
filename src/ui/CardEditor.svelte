@@ -9,6 +9,7 @@
   import { isSessionLink } from '@/core/selectors';
   import { PART_LABEL, type Card, type DayPart } from '@/core/models';
   import Icon from './Icon.svelte';
+  import { countsByCard } from '@/core/pomodoro';
   import CustomFields from './CustomFields.svelte';
 
   const isNew = ui.editing === 'new';
@@ -55,6 +56,7 @@
   // ---- Enlaces [[...]] ----
   const index = $derived(titleIndex(data.cards));
   const linked = $derived(draft ? resolveLinks(draft.body, index, draft.id) : { resolved: [], unresolved: [] });
+  const pomo = $derived(draft ? countsByCard(data.pomodoros).get(draft.id) : undefined);
   const backs = $derived(draft && !isNew ? backlinks(draft, data.cards) : []);
 
   /** Abre otra card guardando antes los cambios de esta (si tiene título). */
@@ -241,6 +243,8 @@
         </label>
       </div>
 
+      {#if pomo}<div class="soft pomo">Pomodoros: {pomo.n} · {Math.round(pomo.ms / 60000)} min enfocados</div>{/if}
+
       <CustomFields card={draft} />
 
       <div class="actions">
@@ -268,6 +272,7 @@
   .ac { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--paper); border: 1px solid var(--line-strong); border-radius: 7px; box-shadow: 0 8px 24px rgba(36, 48, 40, 0.18); }
   .ac button { width: 100%; text-align: left; border: 0; background: transparent; padding: 6px 8px; border-radius: 5px; color: var(--ink); display: flex; align-items: center; gap: 6px; }
   .ac li.sel button, .ac button:hover { background: var(--accent-soft); }
+  .pomo { font-size: 13px; }
   .rels { display: flex; flex-direction: column; gap: 8px; }
   .rel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .rl { font-size: 12px; color: var(--soft); min-width: 108px; }

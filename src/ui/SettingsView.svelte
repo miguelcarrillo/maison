@@ -67,6 +67,15 @@
   </section>
 
   <section>
+    <h2 class="serif">Pomodoro</h2>
+    <div class="row">
+      <label class="chk">Enfoque <input class="field time" type="number" min="1" max="180" aria-label="Minutos de enfoque" value={settings.value.focusMinutes} onchange={(e) => e.currentTarget.valueAsNumber >= 1 && settings.update({ focusMinutes: Math.round(e.currentTarget.valueAsNumber) })} /> min</label>
+      <label class="chk">Descanso <input class="field time" type="number" min="1" max="60" aria-label="Minutos de descanso" value={settings.value.breakMinutes} onchange={(e) => e.currentTarget.valueAsNumber >= 1 && settings.update({ breakMinutes: Math.round(e.currentTarget.valueAsNumber) })} /> min</label>
+    </div>
+    <p class="soft">El temporizador sigue corriendo aunque cierres la pestaña y te avisa con una notificación cuando termina.</p>
+  </section>
+
+  <section>
     <h2 class="serif">Campos personalizados</h2>
     <p class="soft">Define datos propios una vez y añádelos solo a las cards que los necesiten, desde el editor de cada card.</p>
     <FieldsManager />
@@ -111,6 +120,7 @@
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .chk { display: flex; align-items: center; gap: 8px; min-width: 90px; }
   .time { width: 110px; }
+  .chk .time { width: 76px; }
   kbd { background: var(--side); border-radius: 4px; padding: 1px 6px; font-size: 13px; }
   code { background: var(--side); border-radius: 4px; padding: 1px 6px; font-size: 13px; }
   .msg { color: var(--accent-ink); font-weight: 500; }

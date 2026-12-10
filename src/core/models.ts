@@ -68,6 +68,17 @@ export const FIELD_KIND_LABEL: Record<FieldKind, string> = {
   range: 'Rango',
 };
 
+/** Un pomodoro de enfoque terminado (o interrumpido) vinculado opcionalmente a una card y a una franja del día. */
+export interface PomodoroLog {
+  id: string;
+  cardId?: string;
+  dayPart: DayPart;
+  startedAt: number;
+  endedAt: number;
+  plannedMs: number;
+  completed: boolean;
+}
+
 /** Agrupador de la captura de pestañas (mini-OneTab). Los enlaces son cards `resource` con `sessionId`. */
 export interface CaptureSession {
   id: string;

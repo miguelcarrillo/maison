@@ -15,6 +15,7 @@
   import SettingsView from '@/ui/SettingsView.svelte';
   import { settings } from '@/core/settings.svelte';
   import { shortcut } from '@/core/shortcut.svelte';
+  import { pomodoro } from '@/core/pomodoro.svelte';
   import Icon from '@/ui/Icon.svelte';
 
   onMount(() => {
@@ -22,7 +23,8 @@
     shortcut.load();
     const stopData = data.start();
     const stopSettings = settings.start();
-    return () => (stopData(), stopSettings());
+    const stopPomo = pomodoro.start();
+    return () => (stopData(), stopSettings(), stopPomo());
   });
 
   const title = $derived(

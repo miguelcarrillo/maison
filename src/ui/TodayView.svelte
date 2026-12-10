@@ -2,6 +2,7 @@
   import Banner from './Banner.svelte';
   import Calendar from './Calendar.svelte';
   import Inbox from './Inbox.svelte';
+  import Pomodoro from './Pomodoro.svelte';
   import FutureModules from './FutureModules.svelte';
 </script>
 
@@ -10,6 +11,7 @@
 <div class="today">
   <Calendar />
   <div class="rail">
+    <Pomodoro />
     <Inbox />
     <FutureModules />
   </div>

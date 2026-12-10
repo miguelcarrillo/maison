@@ -6,6 +6,8 @@ export interface Settings {
   eveningEnabled: boolean;
   eveningTime: string;
   closeTabsAfterCapture: boolean;
+  focusMinutes: number;
+  breakMinutes: number;
   /** Recordatorios descartados en la pestaña: claves 'YYYY-MM-DD:morning'. */
   dismissed: string[];
 }
@@ -16,6 +18,8 @@ export const DEFAULT_SETTINGS: Settings = {
   eveningEnabled: true,
   eveningTime: '21:00',
   closeTabsAfterCapture: false,
+  focusMinutes: 25,
+  breakMinutes: 5,
   dismissed: [],
 };
 
