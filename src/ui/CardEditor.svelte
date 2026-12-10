@@ -9,6 +9,7 @@
   import { isSessionLink } from '@/core/selectors';
   import { PART_LABEL, type Card, type DayPart } from '@/core/models';
   import Icon from './Icon.svelte';
+  import CustomFields from './CustomFields.svelte';
 
   const isNew = ui.editing === 'new';
   let draft = $state<Card | null>(null);
@@ -239,6 +240,8 @@
           </select>
         </label>
       </div>
+
+      <CustomFields card={draft} />
 
       <div class="actions">
         {#if !isNew}<button class="btn danger" onclick={del}><Icon name="trash" size={15} /> Eliminar</button>{/if}

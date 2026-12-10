@@ -1,5 +1,5 @@
 import { db, newCard } from './db';
-import type { Card, DayPart, Group } from './models';
+import type { Card, DayPart, FieldDef, Group } from './models';
 import { resolveLinks, rewriteLinks, titleIndex } from './links';
 
 /** Guarda una card completa y registra la interacción (SPEC §4.5). */
@@ -85,5 +85,26 @@ export async function removeGroup(g: Group) {
       delete c[field];
     });
     await db.groups.delete(g.id);
+  });
+}
+
+// ---------- Campos personalizados ----------
+
+export async function saveField(def: Omit<FieldDef, 'id' | 'createdAt'> & { id?: string }): Promise<'ok' | 'duplicate'> {
+  const name = def.name.trim();
+  const dup = await db.fields.filter((f) => f.id !== def.id && f.name.toLowerCase() === name.toLowerCase()).first();
+  if (dup) return 'duplicate';
+  const prev = def.id ? await db.fields.get(def.id) : undefined;
+  await db.fields.put({ ...def, name, purpose: def.purpose.trim(), id: def.id ?? crypto.randomUUID(), createdAt: prev?.createdAt ?? Date.now() });
+  return 'ok';
+}
+
+/** Elimina la definición y los valores que las cards tenían guardados para ella. */
+export async function removeField(id: string) {
+  await db.transaction('rw', db.cards, db.fields, async () => {
+    await db.cards.filter((c) => id in c.custom).modify((c) => {
+      delete c.custom[id];
+    });
+    await db.fields.delete(id);
   });
 }

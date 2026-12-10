@@ -1,6 +1,6 @@
 import { liveQuery } from 'dexie';
 import { db } from './db';
-import type { Card, CaptureSession, Group } from './models';
+import type { Card, CaptureSession, FieldDef, Group } from './models';
 
 /** Estado reactivo global alimentado por Dexie (consultas en vivo). */
 class Data {
@@ -10,8 +10,10 @@ class Data {
   groups = $derived(this.allGroups.filter((g) => !g.archived));
   archivedGroups = $derived(this.allGroups.filter((g) => g.archived));
   sessions = $state.raw<CaptureSession[]>([]);
+  fields = $state.raw<FieldDef[]>([]);
   ready = $state(false);
 
+  fieldsById = $derived(new Map(this.fields.map((f) => [f.id, f])));
   groupsById = $derived(new Map(this.allGroups.map((g) => [g.id, g])));
 
   start(): () => void {
@@ -26,6 +28,10 @@ class Data {
       liveQuery(() => db.groups.orderBy('name').toArray()).subscribe({
         next: (v) => (this.allGroups = v),
         error: (e) => console.error('Maison: error leyendo grupos', e),
+      }),
+      liveQuery(() => db.fields.orderBy('name').toArray()).subscribe({
+        next: (v) => (this.fields = v),
+        error: (e) => console.error('Maison: error leyendo campos', e),
       }),
       liveQuery(() => db.sessions.orderBy('createdAt').reverse().toArray()).subscribe({
         next: (v) => (this.sessions = v),

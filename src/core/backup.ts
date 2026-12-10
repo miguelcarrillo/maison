@@ -1,6 +1,6 @@
 import { db } from './db';
-import type { Card, CaptureSession, Group } from './models';
-import { cardFileName, cardToMarkdown, groupFileName, groupToMarkdown, markdownToCard, markdownToGroup, markdownToSession, sessionFileName, sessionToMarkdown } from './markdown';
+import type { Card, CaptureSession, FieldDef, Group } from './models';
+import { cardFileName, cardToMarkdown, fieldFileName, fieldToMarkdown, groupFileName, groupToMarkdown, markdownToCard, markdownToField, markdownToGroup, markdownToSession, sessionFileName, sessionToMarkdown } from './markdown';
 import { addGroup } from './repo';
 import { linksFromFiles, linksToFiles, titleIndex } from './links';
 
@@ -13,8 +13,8 @@ export interface Counts {
 // ---------- JSON (copia completa) ----------
 
 export async function exportJSON(): Promise<{ blob: Blob; counts: Counts }> {
-  const [cards, groups, sessions] = await Promise.all([db.cards.toArray(), db.groups.toArray(), db.sessions.toArray()]);
-  const payload = { app: 'maison', version: 1, exportedAt: new Date().toISOString(), cards, groups, sessions };
+  const [cards, groups, sessions, fields] = await Promise.all([db.cards.toArray(), db.groups.toArray(), db.sessions.toArray(), db.fields.toArray()]);
+  const payload = { app: 'maison', version: 1, exportedAt: new Date().toISOString(), cards, groups, sessions, fields };
   return {
     blob: new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
     counts: { cards: cards.length, groups: groups.length, sessions: sessions.length },
@@ -35,7 +35,9 @@ export async function importJSON(text: string): Promise<Counts> {
   const cards: Card[] = data.cards.filter((c: any) => isStr(c?.id) && isStr(c?.title) && isStr(c?.type));
   const groups: Group[] = (data.groups ?? []).filter((g: any) => isStr(g?.id) && isStr(g?.name) && isStr(g?.kind));
   const sessions: CaptureSession[] = (data.sessions ?? []).filter((s: any) => isStr(s?.id));
-  await db.transaction('rw', db.cards, db.groups, db.sessions, async () => {
+  const fields: FieldDef[] = (data.fields ?? []).filter((f: any) => isStr(f?.id) && isStr(f?.name) && isStr(f?.kind));
+  await db.transaction('rw', db.cards, db.groups, db.sessions, db.fields, async () => {
+    await db.fields.bulkPut(fields);
     await db.groups.bulkPut(groups);
     await db.sessions.bulkPut(sessions);
     await db.cards.bulkPut(cards);
@@ -65,7 +67,10 @@ async function writeFile(dir: any, name: string, content: string) {
 /** Escribe un .md por card (carpeta cards/) y uno por sesión de captura (carpeta sessions/). */
 export async function exportMarkdownFolder(): Promise<Counts> {
   const root = await (window as any).showDirectoryPicker({ mode: 'readwrite', id: 'maison-export' });
-  const [cards, groups, sessions] = await Promise.all([db.cards.toArray(), db.groups.toArray(), db.sessions.toArray()]);
+  const [cards, groups, sessions, fields] = await Promise.all([db.cards.toArray(), db.groups.toArray(), db.sessions.toArray(), db.fields.toArray()]);
+  const fieldsById = new Map(fields.map((f) => [f.id, f]));
+  const fieldsDir = await root.getDirectoryHandle('fields', { create: true });
+  for (const f of fields) await writeFile(fieldsDir, fieldFileName(f), fieldToMarkdown(f));
   const byId = new Map(groups.map((g) => [g.id, g]));
   const cardsDir = await root.getDirectoryHandle('cards', { create: true });
   const sessionsDir = await root.getDirectoryHandle('sessions', { create: true });
@@ -78,7 +83,7 @@ export async function exportMarkdownFolder(): Promise<Counts> {
   let nCards = 0;
   for (const c of cards.filter((c) => !(c.type === 'resource' && c.sessionId))) {
     const body = linksToFiles(c.body, index, (t) => cardFileName(t).replace(/\.md$/, ''));
-    await writeFile(cardsDir, cardFileName(c), cardToMarkdown({ ...c, body }, byId));
+    await writeFile(cardsDir, cardFileName(c), cardToMarkdown({ ...c, body }, byId, fieldsById));
     nCards++;
   }
   for (const s of sessions) {
@@ -99,7 +104,8 @@ async function* walk(dir: any): AsyncGenerator<{ name: string; handle: any }> {
 export async function importMarkdownFolder(): Promise<Counts> {
   const root = await (window as any).showDirectoryPicker({ mode: 'read', id: 'maison-export' });
   const counts: Counts = { cards: 0, groups: 0, sessions: 0 };
-  const pending: { stem: string; card: Card }[] = [];
+  const pending: { stem: string; card: Card; custom: Record<string, unknown> }[] = [];
+  const pendingFields: FieldDef[] = [];
   const groupIds = new Map<string, string>();
   const groupId = async (kind: Group['kind'], name?: string) => {
     if (!name) return undefined;
@@ -114,6 +120,11 @@ export async function importMarkdownFolder(): Promise<Counts> {
   };
   for await (const { name, handle } of walk(root)) {
     const text = await (await handle.getFile()).text();
+    const pf = markdownToField(text, name.replace(/\.md$/i, ''));
+    if (pf) {
+      pendingFields.push(pf);
+      continue;
+    }
     const pg = markdownToGroup(text, name.replace(/\.md$/i, ''));
     if (pg) {
       const id = await groupId(pg.kind, pg.name);
@@ -144,10 +155,30 @@ export async function importMarkdownFolder(): Promise<Counts> {
     if (!parsed) continue;
     parsed.card.projectId = await groupId('project', parsed.project);
     parsed.card.areaId = await groupId('area', parsed.area);
-    pending.push({ stem: name.replace(/\.md$/i, ''), card: parsed.card });
+    pending.push({ stem: name.replace(/\.md$/i, ''), card: parsed.card, custom: parsed.customByName });
   }
   // Los enlaces [[archivo|Texto]] vuelven a ser [[Título]] una vez conocidos todos los archivos.
   const titleByStem = new Map(pending.map((p) => [p.stem, p.card.title]));
+  // Campos personalizados: se reutilizan por nombre; los que solo aparecen en las cards se crean infiriendo el tipo.
+  const known = new Map((await db.fields.toArray()).map((f) => [f.name.toLowerCase(), f]));
+  for (const f of pendingFields) {
+    if (!known.has(f.name.toLowerCase())) {
+      await db.fields.put(f);
+      known.set(f.name.toLowerCase(), f);
+    }
+  }
+  const fieldFor = async (name: string, sample: unknown): Promise<FieldDef> => {
+    const hit = known.get(name.toLowerCase());
+    if (hit) return hit;
+    const kind = typeof sample === 'number' ? 'number' : typeof sample === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sample) ? 'date' : 'text';
+    const f: FieldDef = { id: crypto.randomUUID(), name, purpose: '', kind, createdAt: Date.now() };
+    await db.fields.put(f);
+    known.set(name.toLowerCase(), f);
+    return f;
+  };
+  for (const { card, custom } of pending) {
+    for (const [name, value] of Object.entries(custom)) card.custom[(await fieldFor(name, value)).id] = value;
+  }
   for (const { card } of pending) {
     card.body = linksFromFiles(card.body, titleByStem);
     await db.cards.put(JSON.parse(JSON.stringify(card)));

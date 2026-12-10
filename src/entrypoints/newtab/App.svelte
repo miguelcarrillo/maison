@@ -14,10 +14,12 @@
   import ArchiveView from '@/ui/ArchiveView.svelte';
   import SettingsView from '@/ui/SettingsView.svelte';
   import { settings } from '@/core/settings.svelte';
+  import { shortcut } from '@/core/shortcut.svelte';
   import Icon from '@/ui/Icon.svelte';
 
   onMount(() => {
     if (location.hash === '#captures') ui.view = 'captures';
+    shortcut.load();
     const stopData = data.start();
     const stopSettings = settings.start();
     return () => (stopData(), stopSettings());
@@ -40,7 +42,7 @@
         <button class="btn ghost" onclick={() => ui.create()}>Nueva card</button>
         <button class="btn" onclick={() => (ui.quickOpen = true)}>
           <Icon name="plus" size={16} stroke={2.2} /> Captura rápida
-          <span class="kbd">Alt+Shift+N</span>
+          {#if shortcut.value}<span class="kbd">{shortcut.value}</span>{/if}
         </button>
       </div>
     </header>

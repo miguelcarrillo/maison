@@ -1,4 +1,4 @@
-import type { Card, CaptureSession, DayPart, Group } from './models';
+import type { Card, CaptureSession, DayPart, FieldDef, FieldKind, Group } from './models';
 
 // Formato de intercambio en markdown (SPEC §5): un .md por card con frontmatter YAML sencillo.
 // Solo se escribe/lee el subconjunto de YAML que usa Maison (clave: valor, listas y objetos en JSON).
@@ -19,7 +19,7 @@ export const slug = (t: string) =>
 export const cardFileName = (c: Card) => `${slug(c.title)}-${c.id.slice(0, 8)}.md`;
 export const sessionFileName = (s: CaptureSession) => `${new Date(s.createdAt).toISOString().slice(0, 10)}-${s.id.slice(0, 8)}.md`;
 
-export function cardToMarkdown(c: Card, groups: Map<string, Group>): string {
+export function cardToMarkdown(c: Card, groups: Map<string, Group>, fields: Map<string, FieldDef> = new Map()): string {
   const l: string[] = ['---', `id: ${c.id}`, `type: ${c.type}`, `title: ${scalar(c.title)}`, `status: ${c.status}`];
   const project = c.projectId && groups.get(c.projectId);
   const area = c.areaId && groups.get(c.areaId);
@@ -32,7 +32,13 @@ export function cardToMarkdown(c: Card, groups: Map<string, Group>): string {
   if (c.dayPart) l.push(`part: ${c.dayPart}`);
   if (c.url) l.push(`url: ${JSON.stringify(c.url)}`);
   if (c.links.length) l.push(`links: ${JSON.stringify(c.links.map((k) => ({ id: k.targetId, rel: k.rel })))}`);
-  if (Object.keys(c.custom).length) l.push(`custom: ${JSON.stringify(c.custom)}`);
+  // Los valores se escriben por nombre de campo (legible fuera de Maison); los vacíos o de campos borrados se omiten.
+  const custom: Record<string, unknown> = {};
+  for (const [id, v] of Object.entries(c.custom)) {
+    const f = fields.get(id);
+    if (f && v !== '' && v !== undefined && v !== null) custom[f.name] = v;
+  }
+  if (Object.keys(custom).length) l.push(`custom: ${JSON.stringify(custom)}`);
   l.push(`created: ${iso(c.createdAt)}`, `updated: ${iso(c.updatedAt)}`, `touched: ${iso(c.touchedAt)}`, '---', '');
   return l.join('\n') + c.body + (c.body.endsWith('\n') || !c.body ? '' : '\n');
 }
@@ -76,6 +82,33 @@ export function markdownToGroup(text: string, fallbackName: string): ParsedGroup
     dueDate: m.due || undefined,
     archived: m.archived === 'true',
     archivedAt: m.archivedAt ? time(m.archivedAt, Date.now()) : undefined,
+  };
+}
+
+export const fieldFileName = (f: FieldDef) => `${slug(f.name)}.md`;
+
+export function fieldToMarkdown(f: FieldDef): string {
+  const l = ['---', `id: ${f.id}`, 'type: field', `name: ${scalar(f.name)}`, `kind: ${f.kind}`];
+  if (f.options?.length) l.push(`options: ${JSON.stringify(f.options)}`);
+  if (f.kind === 'range') l.push(`min: ${f.min ?? 0}`, `max: ${f.max ?? 10}`);
+  l.push(`created: ${iso(f.createdAt)}`, '---', '');
+  return l.join('\n') + f.purpose + (f.purpose ? '\n' : '');
+}
+
+export function markdownToField(text: string, fallbackName: string): FieldDef | null {
+  const f = parseFrontmatter(text);
+  if (!f || f.meta.type !== 'field') return null;
+  const m = f.meta;
+  const kind = (['text', 'number', 'date', 'select', 'range'] as FieldKind[]).find((k) => k === m.kind) ?? 'text';
+  const options = json<string[]>(m.options, []);
+  return {
+    id: m.id || crypto.randomUUID(),
+    name: unquote(m.name) || fallbackName,
+    purpose: f.body.trim(),
+    kind,
+    ...(kind === 'select' ? { options } : {}),
+    ...(kind === 'range' ? { min: Number(m.min) || 0, max: Number(m.max) || 10 } : {}),
+    createdAt: time(m.created, Date.now()),
   };
 }
 
@@ -124,11 +157,13 @@ export interface ParsedCard {
   card: Card;
   project?: string;
   area?: string;
+  /** Valores de campos personalizados por nombre de campo. */
+  customByName: Record<string, unknown>;
 }
 
 export function markdownToCard(text: string, fallbackTitle: string): ParsedCard | null {
   const f = parseFrontmatter(text);
-  if (!f || f.meta.type === 'session' || f.meta.type === 'project' || f.meta.type === 'area') return null;
+  if (!f || f.meta.type === 'session' || f.meta.type === 'project' || f.meta.type === 'area' || f.meta.type === 'field') return null;
   const m = f.meta;
   const now = Date.now();
   const type = (['task', 'note', 'question', 'resource'] as const).find((t) => t === m.type) ?? 'task';
@@ -145,14 +180,14 @@ export function markdownToCard(text: string, fallbackTitle: string): ParsedCard 
     status: (['open', 'done', 'archived'] as const).find((s) => s === m.status) ?? 'open',
     tags: json<string[]>(m.tags, []),
     links: json<{ id: string; rel: 'ref' | 'sibling' | 'child' }[]>(m.links, []).map((k) => ({ targetId: k.id, rel: k.rel })),
-    custom: json<Record<string, unknown>>(m.custom, {}),
+    custom: {},
     priority: prio >= 1 && prio <= 5 ? { manual: prio as 1 } : undefined,
     dueDate: m.due || undefined,
     plannedDate: m.planned || undefined,
     dayPart: (['morning', 'afternoon', 'evening'] as DayPart[]).find((p) => p === m.part),
     url: unquote(m.url),
   };
-  return { card, project: unquote(m.project), area: unquote(m.area) };
+  return { card, project: unquote(m.project), area: unquote(m.area), customByName: json<Record<string, unknown>>(m.custom, {}) };
 }
 
 export interface ParsedSession {

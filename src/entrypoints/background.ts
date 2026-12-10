@@ -3,7 +3,7 @@ import { getSettings } from '@/core/settings';
 import { handleAlarm, notifyPlan, scheduleReminders } from '@/core/reminders';
 
 export default defineBackground(() => {
-  // Atajo global de captura rápida (Alt+Shift+N por defecto): ventana pequeña independiente de la pestaña nueva.
+  // Atajo global de captura rápida (Alt+Shift+A por defecto): ventana pequeña independiente de la pestaña nueva.
   browser.commands.onCommand.addListener((command) => {
     if (command !== 'quick-capture') return;
     browser.windows.create({

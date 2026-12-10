@@ -4,6 +4,8 @@
   import { downloadBlob, exportJSON, exportMarkdownFolder, importJSON, importMarkdownFolder, supportsFolders, type Counts } from '@/core/backup';
   import { notifyPlan } from '@/core/reminders';
   import Icon from './Icon.svelte';
+  import { shortcut } from '@/core/shortcut.svelte';
+  import FieldsManager from './FieldsManager.svelte';
 
   let msg = $state('');
   let error = $state(false);
@@ -65,6 +67,12 @@
   </section>
 
   <section>
+    <h2 class="serif">Campos personalizados</h2>
+    <p class="soft">Define datos propios una vez y añádelos solo a las cards que los necesiten, desde el editor de cada card.</p>
+    <FieldsManager />
+  </section>
+
+  <section>
     <h2 class="serif">Capturas</h2>
     <label class="chk"><input type="checkbox" checked={settings.value.closeTabsAfterCapture} onchange={(e) => settings.update({ closeTabsAfterCapture: e.currentTarget.checked })} /> Cerrar las pestañas al capturarlas</label>
     <p class="soft">Se omiten las pestañas ancladas y las que no son páginas web.</p>
@@ -72,7 +80,7 @@
 
   <section>
     <h2 class="serif">Atajo de teclado</h2>
-    <p>Captura rápida: <kbd>Alt+Shift+N</kbd>. Puedes cambiarlo en <code>chrome://extensions/shortcuts</code> (pega esa dirección en la barra del navegador).</p>
+    <p>Captura rápida: {#if shortcut.value}<kbd>{shortcut.value}</kbd>{:else}sin atajo asignado{/if}. Puedes cambiarlo en <code>chrome://extensions/shortcuts</code> (pega esa dirección en la barra del navegador).</p>
   </section>
 
   <section>

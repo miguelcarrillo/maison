@@ -10,7 +10,7 @@ export default defineConfig({
     action: { default_title: 'Capturar las pestañas de esta ventana' },
     commands: {
       'quick-capture': {
-        suggested_key: { default: 'Alt+Shift+N' },
+        suggested_key: { default: 'Alt+Shift+A' },
         description: 'Captura rápida de una card',
       },
     },

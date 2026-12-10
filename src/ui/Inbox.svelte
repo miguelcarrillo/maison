@@ -51,7 +51,7 @@
   <SearchBox bind:value={query} placeholder="Buscar en la bandeja" />
   <div class="list">
     {#if shown.length === 0}
-      <p class="empty">{all.length === 0 ? 'Todo tiene su lugar. Captura algo nuevo con Alt+Shift+N.' : 'Sin resultados para esa búsqueda.'}</p>
+      <p class="empty">{all.length === 0 ? 'Todo tiene su lugar. Captura algo nuevo con el botón de arriba.' : 'Sin resultados para esa búsqueda.'}</p>
     {/if}
     {#each shown as c (c.id)}
       <div class="row" role="listitem" draggable="true" ondragstart={(e) => dragStart(e, c)}>

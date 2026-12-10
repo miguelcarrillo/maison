@@ -45,6 +45,29 @@ export interface Group {
   createdAt: number;
 }
 
+export type FieldKind = 'text' | 'number' | 'date' | 'select' | 'range';
+
+/** Campo personalizado: se define una vez y se añade a las cards que lo necesiten (valor en `Card.custom[id]`). */
+export interface FieldDef {
+  id: string;
+  name: string;
+  /** "Razón de ser": para qué sirve este campo. */
+  purpose: string;
+  kind: FieldKind;
+  options?: string[]; // select
+  min?: number; // range
+  max?: number; // range
+  createdAt: number;
+}
+
+export const FIELD_KIND_LABEL: Record<FieldKind, string> = {
+  text: 'Texto',
+  number: 'Número',
+  date: 'Fecha',
+  select: 'Selector',
+  range: 'Rango',
+};
+
 /** Agrupador de la captura de pestañas (mini-OneTab). Los enlaces son cards `resource` con `sessionId`. */
 export interface CaptureSession {
   id: string;
