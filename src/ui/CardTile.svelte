@@ -36,7 +36,7 @@
   .tile:hover { border-color: #8fa390; border-top-color: inherit; }
   .top { display: flex; gap: 8px; align-items: flex-start; }
   .title { flex: 1; min-width: 0; font-weight: 600; font-size: 14.5px; line-height: 1.3; }
-  .done .title { text-decoration: line-through; color: var(--soft); }
+  .done .title { color: var(--soft); }
   .meta { margin-top: auto; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--soft); }
   .where { margin-left: auto; }
 </style>

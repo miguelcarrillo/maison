@@ -184,7 +184,7 @@
   .check { flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 4px; border: 1.5px solid #7e8f80; background: transparent; padding: 0; }
   .check.on { background: var(--accent); border-color: var(--accent); }
   .ttl { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; text-align: left; font-size: 15px; font-weight: 600; line-height: 1.3; }
-  .done .ttl { text-decoration: line-through; color: var(--soft); }
+  .done .ttl { color: var(--soft); }
   .r2 { display: flex; align-items: center; gap: 6px; padding-left: 26px; }
   .meta { flex: 1; min-width: 0; font-size: 12px; color: var(--soft); }
   .r2 .icon-btn { width: 24px; height: 24px; }
