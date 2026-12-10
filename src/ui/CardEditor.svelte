@@ -5,6 +5,7 @@
   import { db, newCard } from '@/core/db';
   import { saveCard, removeCard, touchCard, createCard } from '@/core/repo';
   import { backlinks, resolveLinks, titleIndex } from '@/core/links';
+  import { renderMarkdown } from '@/core/mdrender';
   import { matches, norm } from '@/core/search';
   import { isSessionLink } from '@/core/selectors';
   import { PART_LABEL, type Card, type DayPart } from '@/core/models';
@@ -53,8 +54,17 @@
     if (await persist()) close();
   }
 
-  // ---- Enlaces [[...]] ----
   const index = $derived(titleIndex(data.cards));
+
+  // ---- Vista previa del markdown ----
+  let preview = $state(false);
+  const html = $derived(preview && draft ? renderMarkdown(draft.body, index) : '');
+  function previewClick(e: MouseEvent) {
+    const a = (e.target as HTMLElement).closest<HTMLElement>('[data-card]');
+    if (a) { e.preventDefault(); goTo(a.dataset.card!); }
+  }
+
+  // ---- Enlaces [[...]] ----
   const linked = $derived(draft ? resolveLinks(draft.body, index, draft.id) : { resolved: [], unresolved: [] });
   const pomo = $derived(draft ? countsByCard(data.pomodoros).get(draft.id) : undefined);
   const backs = $derived(draft && !isNew ? backlinks(draft, data.cards) : []);
@@ -160,7 +170,18 @@
         </label>
       {/if}
 
-      <label class="lbl">{draft.type === 'question' ? 'Respuesta / notas (markdown)' : 'Notas (markdown)'}
+      <div class="lbl">
+        <div class="notes-head">
+          <span>{draft.type === 'question' ? 'Respuesta / notas (markdown)' : 'Notas (markdown)'}</span>
+          <span class="seg" role="group" aria-label="Modo de notas">
+            <button type="button" class="chip" class:on={!preview} aria-pressed={!preview} onclick={() => (preview = false)}>Editar</button>
+            <button type="button" class="chip" class:on={preview} aria-pressed={preview} onclick={() => (preview = true)}>Vista previa</button>
+          </span>
+        </div>
+        {#if preview}
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <div class="md" onclick={previewClick}>{@html html || '<p class="soft">Nada que mostrar todavía.</p>'}</div>
+        {:else}
         <div class="acwrap">
           <textarea
             class="field body"
@@ -186,7 +207,8 @@
             </ul>
           {/if}
         </div>
-      </label>
+        {/if}
+      </div>
 
       {#if linked.resolved.length || linked.unresolved.length || backs.length}
         <div class="rels">
@@ -206,7 +228,7 @@
 
       <div class="lbl">Prioridad
         <div class="prios" role="group" aria-label="Prioridad">
-          {#each [1, 2, 3, 4, 5] as n}
+          {#each [5, 4, 3, 2, 1] as n}
             <button class="p" style:background={`var(--p${n})`} class:sel={draft.priority?.manual === n} onclick={() => setPrio(n as 1)} aria-pressed={draft.priority?.manual === n}>P{n}</button>
           {/each}
           <button class="chip" onclick={() => setPrio(undefined)}>Sin prioridad</button>
@@ -267,6 +289,21 @@
   .done { display: flex; align-items: center; gap: 6px; }
   .lbl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--soft); }
   .lbl .field { color: var(--ink); font-size: 14px; }
+  .notes-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .seg { display: flex; gap: 4px; }
+  .md { border: 1px solid var(--card-border); border-radius: 6px; background: #fff; padding: 8px 12px; min-height: 140px; max-height: 360px; overflow: auto; font-size: 14px; line-height: 1.55; font-weight: 400; color: var(--text, inherit); }
+  .md :global(h1), .md :global(h2), .md :global(h3), .md :global(h4) { margin: 0.8em 0 0.3em; line-height: 1.25; }
+  .md :global(h1) { font-size: 1.35em; } .md :global(h2) { font-size: 1.2em; } .md :global(h3) { font-size: 1.05em; }
+  .md :global(p), .md :global(ul), .md :global(ol), .md :global(pre), .md :global(blockquote) { margin: 0.5em 0; }
+  .md :global(ul), .md :global(ol) { padding-left: 1.3em; }
+  .md :global(code) { background: var(--accent-soft); border-radius: 4px; padding: 1px 4px; font-size: 0.9em; }
+  .md :global(pre) { background: var(--accent-soft); border-radius: 6px; padding: 8px 10px; overflow: auto; }
+  .md :global(pre code) { background: none; padding: 0; }
+  .md :global(blockquote) { border-left: 3px solid var(--accent); padding-left: 10px; color: var(--soft); }
+  .md :global(a) { color: var(--accent); }
+  .md :global(a.wl) { text-decoration: none; border-bottom: 1px dotted var(--accent); }
+  .md :global(.wl.miss) { color: var(--soft); border-bottom: 1px dashed var(--soft); cursor: help; }
+  .md :global(hr) { border: 0; border-top: 1px solid var(--card-border); }
   .body { resize: vertical; line-height: 1.5; font-family: inherit; }
   .acwrap { position: relative; }
   .ac { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--paper); border: 1px solid var(--line-strong); border-radius: 7px; box-shadow: 0 8px 24px rgba(36, 48, 40, 0.18); }

@@ -72,7 +72,7 @@
       <button class="chip" class:on={effectiveType === 'note'} onclick={() => pick('note')}>Nota</button>
       <button class="chip" class:on={effectiveType === 'question'} onclick={() => pick('question')}>Pregunta</button>
       <span class="sep"></span>
-      {#each [1, 2, 3, 4, 5] as n}
+      {#each [5, 4, 3, 2, 1] as n}
         <button
           class="p"
           style:background={`var(--p${n})`}
