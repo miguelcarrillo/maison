@@ -13,7 +13,7 @@ Vistas: **Hoy** (calendario + bandeja + módulos futuros), **Cards**, **Capturas
 5. **Radios:** calendario 8 px, cards 6–7 px, botones y controles 4–6 px.
 5. **Densidad:** filas de bandeja de ~44 px, cards de calendario ~70 px, listas con scroll interno cuando crecen.
 6. **Buscadores** en Bandeja, Capturas y Cards (filtran en vivo).
-7. **Secciones futuras:** "Próximamente" en la barra lateral (Preguntas F2, Olvidados F3, Chat F4, Estudio F5) y slots punteados bajo la bandeja (Pomodoro F2, Preguntas F2, Olvidado hace tiempo F3).
+7. **Secciones futuras:** "Próximamente" en la barra lateral (Olvidados F3, Chat F4, Estudio F5) y un slot punteado bajo el pomodoro (Olvidado hace tiempo F3). Preguntas y Pomodoro ya salieron de la maqueta en la Fase 2.
 
 ## Paleta
 

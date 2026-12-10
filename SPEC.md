@@ -53,6 +53,7 @@ Maison es una extensión de Chrome (MV3) que reemplaza la pestaña nueva y funci
 
 ### Pendiente de decidir tras probar la Fase 2 (no se implementa aún)
 - **Sincronizar con carpeta recordada:** guardar el acceso a la carpeta de markdown elegida (handle en IndexedDB; Chrome pide reconfirmar el permiso con un clic) y ofrecer "Sincronizar" (exportar) e "Importar de nuevo" sin volver a elegirla. Importar es fusión por id: si se edita en Obsidian y en Maison a la vez, gana el último en importar; la sincronización real con detección de conflictos es de la Fase 3.
+- **Sonido al terminar el pomodoro:** hoy solo hay notificación del sistema (su sonido depende de los ajustes del sistema operativo; no es algo que Maison controle). Plan: reproducir un tono propio con un documento *offscreen* (permiso `offscreen`, razón `AUDIO_PLAYBACK`) cuando salta la alarma aunque no haya pestañas, con opción en Ajustes para activarlo, elegir el tono y el volumen.
 - **Rastreo de tareas arrastradas:** ver §9, pregunta 5.
 
 ### Fase 3 — Priorización y memoria
