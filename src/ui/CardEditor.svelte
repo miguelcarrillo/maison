@@ -71,7 +71,7 @@
         <label class="done"><input type="checkbox" checked={draft.status === 'done'} onchange={(e) => draft && (draft.status = e.currentTarget.checked ? 'done' : 'open')} /> Hecha</label>
       </div>
 
-      {#if draft.type === 'resource'}
+      {#if draft.type === 'resource' || draft.url}
         <label class="lbl">Enlace
           <input class="field" bind:value={draft.url} placeholder="https://" />
         </label>

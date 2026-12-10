@@ -8,9 +8,15 @@
   import CardsView from '@/ui/CardsView.svelte';
   import CardEditor from '@/ui/CardEditor.svelte';
   import QuickCapture from '@/ui/QuickCapture.svelte';
+  import CapturesView from '@/ui/CapturesView.svelte';
+  import { settings } from '@/core/settings.svelte';
   import Icon from '@/ui/Icon.svelte';
 
-  onMount(() => data.start());
+  onMount(() => {
+    const stopData = data.start();
+    const stopSettings = settings.start();
+    return () => (stopData(), stopSettings());
+  });
 
   const title = $derived(
     ui.view === 'today' ? greeting() : ui.view === 'cards' ? 'Cards' : ui.view === 'captures' ? 'Capturas' : 'Ajustes',
@@ -38,6 +44,8 @@
       <TodayView />
     {:else if ui.view === 'cards'}
       <CardsView />
+    {:else if ui.view === 'captures'}
+      <CapturesView />
     {:else}
       <p class="soft">Próximamente en esta fase.</p>
     {/if}
