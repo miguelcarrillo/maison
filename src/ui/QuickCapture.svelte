@@ -12,7 +12,7 @@
   }: { onclose: () => void; onmore?: (defaults: Partial<Card>) => void; standalone?: boolean } = $props();
 
   let text = $state('');
-  let type = $state<'task' | 'note'>('task');
+  let type = $state<'task' | 'note' | 'question'>('task');
   let prio = $state<1 | 2 | 3 | 4 | 5 | undefined>();
   let projectId = $state<string | undefined>();
   let input = $state<HTMLInputElement>();
@@ -21,6 +21,10 @@
   const parsed = $derived(parseCapture(text));
   const projects = $derived(data.groups.filter((g) => g.kind === 'project'));
   const effectivePrio = $derived(parsed.priority ?? prio);
+  // Un texto con forma de pregunta (¿…? o …?) se captura como pregunta salvo que se elija otro tipo a mano.
+  let typeChosen = $state(false);
+  const effectiveType = $derived(!typeChosen && parsed.looksLikeQuestion ? 'question' : type);
+  const pick = (t: typeof type) => ((type = t), (typeChosen = true));
 
   onMount(() => {
     input?.focus();
@@ -31,7 +35,7 @@
   function build(): Partial<Card> & { title: string } {
     return {
       title: parsed.title,
-      type,
+      type: effectiveType,
       tags: parsed.tags,
       projectId,
       priority: effectivePrio ? { manual: effectivePrio } : undefined,
@@ -60,12 +64,13 @@
       class="field"
       bind:this={input}
       bind:value={text}
-      placeholder="Escribe y presiona Enter · !3 prioridad · #tag"
+      placeholder="Escribe y presiona Enter · !3 prioridad · #tag · ¿pregunta?"
       onkeydown={(e) => e.key === 'Enter' && save()}
     />
     <div class="opts">
-      <button class="chip" class:on={type === 'task'} onclick={() => (type = 'task')}>Tarea</button>
-      <button class="chip" class:on={type === 'note'} onclick={() => (type = 'note')}>Nota</button>
+      <button class="chip" class:on={effectiveType === 'task'} onclick={() => pick('task')}>Tarea</button>
+      <button class="chip" class:on={effectiveType === 'note'} onclick={() => pick('note')}>Nota</button>
+      <button class="chip" class:on={effectiveType === 'question'} onclick={() => pick('question')}>Pregunta</button>
       <span class="sep"></span>
       {#each [1, 2, 3, 4, 5] as n}
         <button

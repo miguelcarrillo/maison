@@ -2,6 +2,7 @@ export interface ParsedCapture {
   title: string;
   priority?: 1 | 2 | 3 | 4 | 5;
   tags: string[];
+  looksLikeQuestion: boolean;
 }
 
 /** Atajos de texto al capturar: `!3` fija la prioridad y `#idea` añade un tag. */
@@ -19,5 +20,5 @@ export function parseCapture(text: string): ParsedCapture {
     })
     .replace(/\s+/g, ' ')
     .trim();
-  return { title, priority, tags: [...new Set(tags)] };
+  return { title, priority, tags: [...new Set(tags)], looksLikeQuestion: /^¿|\?$/.test(title) };
 }

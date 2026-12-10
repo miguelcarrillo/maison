@@ -145,9 +145,10 @@
         {:else}
           <button class="chip" class:on={draft.type === 'task'} onclick={() => draft && (draft.type = 'task')}>Tarea</button>
           <button class="chip" class:on={draft.type === 'note'} onclick={() => draft && (draft.type = 'note')}>Nota</button>
+          <button class="chip" class:on={draft.type === 'question'} onclick={() => draft && (draft.type = 'question')}>Pregunta</button>
         {/if}
         <span class="spacer"></span>
-        <label class="done"><input type="checkbox" checked={draft.status === 'done'} onchange={(e) => draft && (draft.status = e.currentTarget.checked ? 'done' : 'open')} /> Hecha</label>
+        <label class="done"><input type="checkbox" checked={draft.status === 'done'} onchange={(e) => draft && (draft.status = e.currentTarget.checked ? 'done' : 'open')} /> {draft.type === 'question' ? 'Respondida' : 'Hecha'}</label>
       </div>
 
       {#if draft.type === 'resource' || draft.url}
@@ -156,7 +157,7 @@
         </label>
       {/if}
 
-      <label class="lbl">Notas (markdown)
+      <label class="lbl">{draft.type === 'question' ? 'Respuesta / notas (markdown)' : 'Notas (markdown)'}
         <div class="acwrap">
           <textarea
             class="field body"

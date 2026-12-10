@@ -56,3 +56,13 @@ export function formatDateTime(ts: number): string {
 
 /** Días enteros desde `from` hasta `to` (negativo si `to` ya pasó). */
 export const daysBetween = (from: string, to: string) => Math.round((parseISO(to).getTime() - parseISO(from).getTime()) / 86400000);
+
+/** "hoy", "ayer", "hace 5 días", "hace 3 semanas", "hace 2 meses". */
+export function ageLabel(ts: number, now = Date.now()): string {
+  const d = Math.max(0, Math.floor((now - ts) / 86400000));
+  if (d === 0) return 'hoy';
+  if (d === 1) return 'ayer';
+  if (d < 14) return `hace ${d} días`;
+  if (d < 60) return `hace ${Math.floor(d / 7)} semanas`;
+  return `hace ${Math.floor(d / 30)} meses`;
+}

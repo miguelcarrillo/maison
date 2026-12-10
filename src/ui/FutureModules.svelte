@@ -2,7 +2,6 @@
   import Icon from './Icon.svelte';
   const MODULES = [
     { name: 'Pomodoro', desc: 'Enfoca una card dentro de su franja', phase: 'Fase 2', icon: 'clock' },
-    { name: 'Preguntas sin responder', desc: 'Ordenadas por recencia', phase: 'Fase 2', icon: 'question' },
     { name: 'Olvidado hace tiempo', desc: 'Cards sin tocar en 7+ días', phase: 'Fase 3', icon: 'history' },
   ];
 </script>

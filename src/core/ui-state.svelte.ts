@@ -1,6 +1,6 @@
 import { addDays, todayISO, weekStart } from './dates';
 
-export type View = 'today' | 'cards' | 'captures' | 'settings' | 'group' | 'archive';
+export type View = 'today' | 'cards' | 'questions' | 'captures' | 'settings' | 'group' | 'archive';
 
 class UiState {
   view = $state<View>('today');

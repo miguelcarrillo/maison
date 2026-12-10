@@ -10,6 +10,7 @@
   const today = $derived(todayISO());
   const plannedToday = $derived(data.cards.filter((c) => c.plannedDate === today && c.status !== 'archived').length);
   const cardCount = $derived(data.cards.filter((c) => !isSessionLink(c) && c.status !== 'archived').length);
+  const openQuestions = $derived(data.cards.filter((c) => c.type === 'question' && c.status === 'open').length);
   const projects = $derived(data.groups.filter((g) => g.kind === 'project'));
   const areas = $derived(data.groups.filter((g) => g.kind === 'area'));
   const countOf = (g: Group) =>
@@ -29,7 +30,6 @@
     if (v === 'cards') ui.cardsFilter = 'all';
   }
   const FUTURE = [
-    { name: 'Preguntas', phase: 'F2' },
     { name: 'Olvidados', phase: 'F3' },
     { name: 'Chat', phase: 'F4' },
     { name: 'Estudio', phase: 'F5' },
@@ -77,6 +77,9 @@
     </button>
     <button class="nav" class:on={ui.view === 'cards' && ui.cardsFilter === 'all'} onclick={() => go('cards')}>
       <Icon name="cards" size={17} /><span>Cards</span><span class="n">{cardCount || ''}</span>
+    </button>
+    <button class="nav" class:on={ui.view === 'questions'} onclick={() => go('questions')}>
+      <Icon name="question" size={17} /><span>Preguntas</span><span class="n">{openQuestions || ''}</span>
     </button>
     <button class="nav" class:on={ui.view === 'captures'} onclick={() => go('captures')}>
       <Icon name="layers" size={17} /><span>Capturas</span><span class="n">{data.sessions.length || ''}</span>
