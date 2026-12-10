@@ -22,13 +22,28 @@
   ];
   const day = $derived(ui.selectedDay < today ? today : ui.selectedDay);
 
+  const MIME = 'text/maison-card';
+  let over = $state(false);
+  function dropHere(e: DragEvent) {
+    e.preventDefault();
+    over = false;
+    const id = e.dataTransfer?.getData(MIME);
+    if (id) planCard(id, undefined, undefined); // devolver a la bandeja
+  }
   function dragStart(e: DragEvent, c: Card) {
-    e.dataTransfer?.setData('text/maison-card', c.id);
+    e.dataTransfer?.setData(MIME, c.id);
     e.dataTransfer!.effectAllowed = 'move';
   }
 </script>
 
-<section class="inbox" aria-label="Bandeja">
+<section
+  class="inbox"
+  class:over
+  aria-label="Bandeja"
+  ondragover={(e) => { if (e.dataTransfer?.types.includes(MIME)) { e.preventDefault(); over = true; } }}
+  ondragleave={() => (over = false)}
+  ondrop={dropHere}
+>
   <div class="head">
     <h2 class="serif">Bandeja</h2>
     <span class="count">{all.length} sin planificar</span>
@@ -63,6 +78,7 @@
 
 <style>
   .inbox { background: var(--inbox); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .inbox.over { outline: 2px dashed var(--accent); outline-offset: -2px; }
   .head { display: flex; align-items: baseline; justify-content: space-between; }
   h2 { margin: 0; font-size: 19px; }
   .count { font-size: 12px; color: var(--soft-2); }
