@@ -235,6 +235,7 @@ maison/
 | D19 | Sin FullCalendar: calendario propio por franjas con arrastre nativo (HTML5) | 2026-12-10 |
 | D21 | P.A.R.A. simplificado: proyecto con alcance y fecha tentativa, área con descripción, vista Archivo; sin pestaña de Recursos (son cards `resource`) | 2026-12-10 |
 | D22 | Carpeta de markdown compatible con Obsidian y Foam (enlaces por nombre de archivo, frontmatter estándar) | 2026-12-10 |
+| D23 | Enlaces `[[Título]]` guardados en el cuerpo y resueltos por título (sin tildes); `Card.links` guarda los resueltos al guardar; al renombrar una card se reescriben los enlaces de las demás; backlinks calculados al vuelo. En la carpeta markdown se escriben como `[[archivo\|Título]]` y se revierten al importar | 2026-12-10 |
 | D20 | Fuentes empaquetadas con la extensión (sin red); iconos generados con `scripts/gen-icons.mjs` | 2026-12-10 |
 
 ## 9. Preguntas abiertas

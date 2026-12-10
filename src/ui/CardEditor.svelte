@@ -3,7 +3,10 @@
   import { data } from '@/core/store.svelte';
   import { ui } from '@/core/ui-state.svelte';
   import { db, newCard } from '@/core/db';
-  import { saveCard, removeCard, touchCard } from '@/core/repo';
+  import { saveCard, removeCard, touchCard, createCard } from '@/core/repo';
+  import { backlinks, resolveLinks, titleIndex } from '@/core/links';
+  import { matches, norm } from '@/core/search';
+  import { isSessionLink } from '@/core/selectors';
   import { PART_LABEL, type Card, type DayPart } from '@/core/models';
   import Icon from './Icon.svelte';
 
@@ -32,14 +35,87 @@
   const projects = $derived(options('project', draft?.projectId));
   const areas = $derived(options('area', draft?.areaId));
 
-  async function save() {
-    if (!draft) return;
+  async function persist(): Promise<boolean> {
+    if (!draft) return false;
     draft.title = draft.title.trim();
-    if (!draft.title) return titleEl?.focus();
+    if (!draft.title) {
+      titleEl?.focus();
+      return false;
+    }
     draft.tags = [...new Set(tagsText.split(/[,\s]+/).map((t) => t.replace(/^#/, '').trim()).filter(Boolean))];
     if (!draft.plannedDate) draft.dayPart = undefined;
     await saveCard($state.snapshot(draft) as Card);
-    close();
+    return true;
+  }
+  async function save() {
+    if (await persist()) close();
+  }
+
+  // ---- Enlaces [[...]] ----
+  const index = $derived(titleIndex(data.cards));
+  const linked = $derived(draft ? resolveLinks(draft.body, index, draft.id) : { resolved: [], unresolved: [] });
+  const backs = $derived(draft && !isNew ? backlinks(draft, data.cards) : []);
+
+  /** Abre otra card guardando antes los cambios de esta (si tiene título). */
+  async function goTo(id: string) {
+    if (draft?.title.trim() && !(await persist())) return;
+    ui.edit(id);
+  }
+  async function makeCard(title: string) {
+    await createCard({ title, type: 'note' });
+  }
+
+  let bodyEl = $state<HTMLTextAreaElement>();
+  let ac = $state<{ start: number; query: string; items: { card?: Card; create?: string }[]; sel: number } | null>(null);
+
+  function updateAc() {
+    if (!bodyEl || !draft) return;
+    const caret = bodyEl.selectionStart;
+    const m = /\[\[([^[\]|\n]*)$/.exec(draft.body.slice(0, caret));
+    if (!m) return void (ac = null);
+    const query = m[1]!;
+    const items: { card?: Card; create?: string }[] = data.cards
+      .filter((c) => c.id !== draft!.id && !isSessionLink(c) && c.title.trim() && matches(c.title, query))
+      .sort((a, b) => b.touchedAt - a.touchedAt)
+      .slice(0, 6)
+      .map((card) => ({ card }));
+    const q = query.trim();
+    if (q && !data.cards.some((c) => !isSessionLink(c) && norm(c.title.trim()) === norm(q))) items.push({ create: q });
+    ac = items.length ? { start: caret - query.length, query, items, sel: Math.min(ac?.sel ?? 0, items.length - 1) } : null;
+  }
+  async function pick(i: number) {
+    if (!ac || !draft || !bodyEl) return;
+    const it = ac.items[i]!;
+    const start = ac.start;
+    const caret = bodyEl.selectionStart;
+    let title = it.card?.title;
+    if (it.create) {
+      await makeCard(it.create);
+      title = it.create;
+    }
+    const after = draft.body.slice(caret);
+    const ins = `${title}]]`;
+    draft.body = draft.body.slice(0, start) + ins + (after.startsWith(']]') ? after.slice(2) : after);
+    ac = null;
+    const pos = start + ins.length;
+    queueMicrotask(() => {
+      bodyEl?.focus();
+      bodyEl?.setSelectionRange(pos, pos);
+    });
+  }
+  function bodyKey(e: KeyboardEvent) {
+    if (!ac) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      ac.sel = (ac.sel + (e.key === 'ArrowDown' ? 1 : ac.items.length - 1)) % ac.items.length;
+    } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey || e.key === 'Tab') {
+      e.preventDefault();
+      pick(ac.sel);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      ac = null;
+    }
   }
   async function del() {
     if (draft && confirm(`¿Eliminar "${draft.title || 'esta card'}"?`)) {
@@ -81,8 +157,48 @@
       {/if}
 
       <label class="lbl">Notas (markdown)
-        <textarea class="field body" rows="7" bind:value={draft.body} placeholder="Escribe en markdown…"></textarea>
+        <div class="acwrap">
+          <textarea
+            class="field body"
+            rows="7"
+            bind:this={bodyEl}
+            bind:value={draft.body}
+            oninput={updateAc}
+            onclick={updateAc}
+            onkeydown={bodyKey}
+            onblur={() => setTimeout(() => (ac = null), 120)}
+            placeholder="Escribe en markdown… usa [[ para enlazar otra card"
+          ></textarea>
+          {#if ac}
+            <ul class="ac" role="listbox" aria-label="Cards para enlazar">
+              {#each ac.items as it, i}
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                <li role="option" aria-selected={i === ac.sel} class:sel={i === ac.sel}>
+                  <button type="button" onmousedown={(e) => { e.preventDefault(); pick(i); }}>
+                    {#if it.card}{it.card.title}{:else}<Icon name="plus" size={12} stroke={2.2} /> Crear nota «{it.create}»{/if}
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
       </label>
+
+      {#if linked.resolved.length || linked.unresolved.length || backs.length}
+        <div class="rels">
+          {#if linked.resolved.length || linked.unresolved.length}
+            <div class="rel"><span class="rl">Enlaza a</span>
+              {#each linked.resolved as c (c.id)}<button class="chip" onclick={() => goTo(c.id)}>{c.title}</button>{/each}
+              {#each linked.unresolved as t}<button class="chip ghost" title="Aún no existe: crear como nota" onclick={() => makeCard(t)}>{t} <Icon name="plus" size={11} stroke={2.2} /></button>{/each}
+            </div>
+          {/if}
+          {#if backs.length}
+            <div class="rel"><span class="rl">Referenciada por</span>
+              {#each backs as c (c.id)}<button class="chip" onclick={() => goTo(c.id)}>{c.title}</button>{/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
 
       <div class="lbl">Prioridad
         <div class="prios" role="group" aria-label="Prioridad">
@@ -143,7 +259,16 @@
   .done { display: flex; align-items: center; gap: 6px; }
   .lbl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--soft); }
   .lbl .field { color: var(--ink); font-size: 14px; }
-  .body { resize: vertical; line-height: 1.5; }
+  .body { resize: vertical; line-height: 1.5; font-family: inherit; }
+  .acwrap { position: relative; }
+  .ac { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--paper); border: 1px solid var(--line-strong); border-radius: 7px; box-shadow: 0 8px 24px rgba(36, 48, 40, 0.18); }
+  .ac button { width: 100%; text-align: left; border: 0; background: transparent; padding: 6px 8px; border-radius: 5px; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+  .ac li.sel button, .ac button:hover { background: var(--accent-soft); }
+  .rels { display: flex; flex-direction: column; gap: 8px; }
+  .rel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .rl { font-size: 12px; color: var(--soft); min-width: 108px; }
+  .rel .chip { padding: 3px 10px; }
+  .chip.ghost { border-style: dashed; color: var(--soft); display: inline-flex; align-items: center; gap: 4px; }
   .prios { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .p { border: 2px solid transparent; border-radius: 4px; padding: 3px 10px; font-weight: 700; color: #1f1510; }
   .p.sel { border-color: var(--ink); }

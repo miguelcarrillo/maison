@@ -1,12 +1,32 @@
 import { db, newCard } from './db';
 import type { Card, DayPart, Group } from './models';
+import { resolveLinks, rewriteLinks, titleIndex } from './links';
 
 /** Guarda una card completa y registra la interacción (SPEC §4.5). */
 export async function saveCard(card: Card) {
   const now = Date.now();
   card.updatedAt = now;
   card.touchedAt = now;
-  await db.cards.put(JSON.parse(JSON.stringify(card)));
+  await db.transaction('rw', db.cards, async () => {
+    const all = await db.cards.toArray();
+    const prev = all.find((c) => c.id === card.id);
+    const others = all.filter((c) => c.id !== card.id);
+    // Si cambió el título, los enlaces [[Viejo]] de otras cards siguen apuntando a esta.
+    const oldTitle = prev?.title.trim();
+    const newTitle = card.title.trim();
+    if (oldTitle && newTitle && oldTitle !== newTitle) {
+      for (const o of others) {
+        if (!o.body.includes('[[')) continue;
+        const body = rewriteLinks(o.body, oldTitle, newTitle);
+        if (body !== o.body) await db.cards.update(o.id, { body, updatedAt: now });
+      }
+    }
+    // `links` guarda los enlaces [[...]] ya resueltos; otras relaciones (hijo/hermano) se conservan.
+    const idx = titleIndex([...others, card]);
+    const refs = resolveLinks(card.body, idx, card.id).resolved.map((c) => ({ targetId: c.id, rel: 'ref' as const }));
+    card.links = [...card.links.filter((l) => l.rel !== 'ref'), ...refs];
+    await db.cards.put(JSON.parse(JSON.stringify(card)));
+  });
 }
 
 export async function createCard(partial: Partial<Card> & Pick<Card, 'title'>): Promise<Card> {

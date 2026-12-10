@@ -2,6 +2,7 @@ import { db } from './db';
 import type { Card, CaptureSession, Group } from './models';
 import { cardFileName, cardToMarkdown, groupFileName, groupToMarkdown, markdownToCard, markdownToGroup, markdownToSession, sessionFileName, sessionToMarkdown } from './markdown';
 import { addGroup } from './repo';
+import { linksFromFiles, linksToFiles, titleIndex } from './links';
 
 export interface Counts {
   cards: number;
@@ -73,9 +74,11 @@ export async function exportMarkdownFolder(): Promise<Counts> {
     area: await root.getDirectoryHandle('areas', { create: true }),
   };
   for (const g of groups) await writeFile(groupDirs[g.kind], groupFileName(g), groupToMarkdown(g, byId));
+  const index = titleIndex(cards);
   let nCards = 0;
   for (const c of cards.filter((c) => !(c.type === 'resource' && c.sessionId))) {
-    await writeFile(cardsDir, cardFileName(c), cardToMarkdown(c, byId));
+    const body = linksToFiles(c.body, index, (t) => cardFileName(t).replace(/\.md$/, ''));
+    await writeFile(cardsDir, cardFileName(c), cardToMarkdown({ ...c, body }, byId));
     nCards++;
   }
   for (const s of sessions) {
@@ -96,6 +99,7 @@ async function* walk(dir: any): AsyncGenerator<{ name: string; handle: any }> {
 export async function importMarkdownFolder(): Promise<Counts> {
   const root = await (window as any).showDirectoryPicker({ mode: 'read', id: 'maison-export' });
   const counts: Counts = { cards: 0, groups: 0, sessions: 0 };
+  const pending: { stem: string; card: Card }[] = [];
   const groupIds = new Map<string, string>();
   const groupId = async (kind: Group['kind'], name?: string) => {
     if (!name) return undefined;
@@ -140,7 +144,13 @@ export async function importMarkdownFolder(): Promise<Counts> {
     if (!parsed) continue;
     parsed.card.projectId = await groupId('project', parsed.project);
     parsed.card.areaId = await groupId('area', parsed.area);
-    await db.cards.put(JSON.parse(JSON.stringify(parsed.card)));
+    pending.push({ stem: name.replace(/\.md$/i, ''), card: parsed.card });
+  }
+  // Los enlaces [[archivo|Texto]] vuelven a ser [[Título]] una vez conocidos todos los archivos.
+  const titleByStem = new Map(pending.map((p) => [p.stem, p.card.title]));
+  for (const { card } of pending) {
+    card.body = linksFromFiles(card.body, titleByStem);
+    await db.cards.put(JSON.parse(JSON.stringify(card)));
     counts.cards++;
   }
   return counts;
