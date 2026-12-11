@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { data } from '@/core/store.svelte';
   import { ui } from '@/core/ui-state.svelte';
   import { db, newCard } from '@/core/db';
   import { saveCard, removeCard, touchCard, createCard } from '@/core/repo';
   import { backlinks, resolveLinks, titleIndex } from '@/core/links';
   import { renderMarkdown } from '@/core/mdrender';
+  import { saveImage, loadImage, clearImageCache } from '@/core/image-store';
+  import { VaultError, requestVault } from '@/core/vault';
   import { matches, norm } from '@/core/search';
   import { isSessionLink } from '@/core/selectors';
   import { PART_LABEL, type Card, type DayPart } from '@/core/models';
@@ -60,8 +62,91 @@
   let preview = $state(false);
   const html = $derived(preview && draft ? renderMarkdown(draft.body, index) : '');
   function previewClick(e: MouseEvent) {
-    const a = (e.target as HTMLElement).closest<HTMLElement>('[data-card]');
+    const t = e.target as HTMLElement;
+    if (t instanceof HTMLImageElement && t.classList.contains('md-img') && t.src) { zoom = t.src; return; }
+    const a = t.closest<HTMLElement>('[data-card]');
     if (a) { e.preventDefault(); goTo(a.dataset.card!); }
+  }
+
+  // ---- Imágenes (archivos en la carpeta de la bóveda) ----
+  let mdEl = $state<HTMLDivElement>();
+  let zoom = $state<string | null>(null);
+  let imgMsg = $state('');
+  let imgNeed = $state<'none' | 'permission' | null>(null);
+  let pendingFiles: File[] = [];
+  let imgInput = $state<HTMLInputElement>();
+  onDestroy(clearImageCache);
+
+  async function hydrateImg(img: HTMLImageElement) {
+    img.nextElementSibling?.classList.contains('img-miss') && img.nextElementSibling.remove();
+    const path = img.dataset.img!;
+    const r = await loadImage(path);
+    if ('url' in r) { img.hidden = false; img.src = r.url; return; }
+    img.hidden = true;
+    const span = document.createElement('span');
+    span.className = 'img-miss';
+    if (r.error === 'none') span.textContent = 'Configura la carpeta de la bóveda en Ajustes para ver las imágenes.';
+    else if (r.error === 'missing') span.textContent = `Imagen no encontrada: ${path.replace(/^imagenes\//, '')}`;
+    else {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = 'Dar permiso para ver las imágenes';
+      b.onclick = async () => { await requestVault(); hydrate(); };
+      span.append(b);
+    }
+    img.after(span);
+  }
+  async function hydrate() {
+    await tick();
+    mdEl?.querySelectorAll<HTMLImageElement>('img[data-img]').forEach((i) => hydrateImg(i));
+  }
+  $effect(() => {
+    html;
+    if (preview) hydrate();
+  });
+
+  function insertAtCaret(text: string) {
+    if (!draft) return;
+    const a = bodyEl?.selectionStart ?? draft.body.length;
+    const b = bodyEl?.selectionEnd ?? a;
+    draft.body = draft.body.slice(0, a) + text + draft.body.slice(b);
+    tick().then(() => { bodyEl?.focus(); bodyEl?.setSelectionRange(a + text.length, a + text.length); });
+  }
+  async function addImages(files: File[]) {
+    imgMsg = '';
+    imgNeed = null;
+    const imgs = files.filter((f) => f.type.startsWith('image/'));
+    if (!imgs.length) { imgMsg = 'Solo se pueden añadir imágenes.'; return; }
+    const added: string[] = [];
+    try {
+      for (const f of imgs) added.push(await saveImage(f));
+    } catch (e) {
+      if (e instanceof VaultError) { imgNeed = e.code; pendingFiles = imgs.slice(added.length); imgMsg = e.message; }
+      else imgMsg = `No se pudo guardar la imagen: ${(e as Error).message}`;
+    }
+    if (added.length) insertAtCaret(added.map((p) => `![](${p})`).join('\n') + '\n');
+  }
+  async function retryWithPermission() {
+    if (await requestVault()) addImages(pendingFiles);
+  }
+  async function goSettings() {
+    if (!(await persist())) return;
+    close();
+    ui.view = 'settings';
+  }
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  function onDragOver(e: DragEvent) { if (hasFiles(e)) e.preventDefault(); }
+  function onDrop(e: DragEvent) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    addImages([...e.dataTransfer!.files]);
+  }
+  function onPaste(e: ClipboardEvent) {
+    const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+    if (!files.length) return;
+    e.preventDefault();
+    addImages(files);
   }
 
   // ---- Enlaces [[...]] ----
@@ -140,12 +225,17 @@
     if (draft) draft.priority = n ? { ...draft.priority, manual: n } : undefined;
   }
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') close();
+    if (e.key === 'Escape') { if (zoom) zoom = null; else close(); return; }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save();
   }
 </script>
 
 <svelte:window onkeydown={onKey} />
+
+{#if zoom}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="zoom" onclick={() => (zoom = null)}><img src={zoom} alt="Imagen ampliada" /></div>
+{/if}
 
 <div class="overlay" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
   <div class="dialog" role="dialog" aria-modal="true" aria-label={isNew ? 'Nueva card' : 'Editar card'}>
@@ -178,9 +268,22 @@
             <button type="button" class="chip" class:on={preview} aria-pressed={preview} onclick={() => (preview = true)}>Vista previa</button>
           </span>
         </div>
+        {#if !preview}
+          <div class="imgbar">
+            <button type="button" class="chip" onclick={() => imgInput?.click()}><Icon name="plus" size={12} stroke={2.2} /> Imagen</button>
+            <input bind:this={imgInput} class="sr-only" type="file" accept="image/*" multiple aria-label="Añadir imágenes" onchange={(e) => { const i = e.currentTarget; addImages([...(i.files ?? [])]); i.value = ''; }} />
+            <span class="soft hint">o arrástralas / pégalas en el texto</span>
+          </div>
+        {/if}
+        {#if imgMsg}
+          <p class="imgmsg" role="status">{imgMsg}
+            {#if imgNeed === 'none'}<button type="button" class="chip" onclick={goSettings}>Ir a Ajustes</button>{/if}
+            {#if imgNeed === 'permission'}<button type="button" class="chip" onclick={retryWithPermission}>Dar permiso y reintentar</button>{/if}
+          </p>
+        {/if}
         {#if preview}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div class="md" onclick={previewClick}>{@html html || '<p class="soft">Nada que mostrar todavía.</p>'}</div>
+          <div class="md" bind:this={mdEl} onclick={previewClick}>{@html html || '<p class="soft">Nada que mostrar todavía.</p>'}</div>
         {:else}
         <div class="acwrap">
           <textarea
@@ -191,6 +294,9 @@
             oninput={updateAc}
             onclick={updateAc}
             onkeydown={bodyKey}
+            ondragover={onDragOver}
+            ondrop={onDrop}
+            onpaste={onPaste}
             onblur={() => setTimeout(() => (ac = null), 120)}
             placeholder="Escribe en markdown… usa [[ para enlazar otra card"
           ></textarea>
@@ -289,6 +395,13 @@
   .done { display: flex; align-items: center; gap: 6px; }
   .lbl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--soft); }
   .lbl .field { color: var(--ink); font-size: 14px; }
+  .imgbar { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
+  .hint { font-size: 12px; font-weight: 400; }
+  .imgmsg { margin: 2px 0; font-size: 13px; font-weight: 400; color: #9a4a3c; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .md :global(.md-img) { max-width: 100%; border: 1px solid var(--card-border); border-radius: 6px; cursor: zoom-in; display: block; margin: 6px 0; }
+  .md :global(.img-miss), .md :global(.img-ext) { color: var(--soft); font-size: 13px; border: 1px dashed var(--card-border); border-radius: 6px; padding: 4px 8px; display: inline-block; }
+  .zoom { position: fixed; inset: 0; z-index: 100; background: rgba(30, 40, 32, 0.85); display: flex; align-items: center; justify-content: center; cursor: zoom-out; padding: 24px; }
+  .zoom img { max-width: 100%; max-height: 100%; border-radius: 6px; }
   .notes-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .seg { display: flex; gap: 4px; }
   .md { border: 1px solid var(--card-border); border-radius: 6px; background: #fff; padding: 8px 12px; min-height: 140px; max-height: 360px; overflow: auto; font-size: 14px; line-height: 1.55; font-weight: 400; color: var(--text, inherit); }
