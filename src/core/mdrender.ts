@@ -1,5 +1,6 @@
 import type { Card } from './models';
 import { norm } from './search';
+import { isVaultImagePath } from './image-paths';
 
 // Renderizador de markdown mínimo para la vista previa. Seguro por construcción: todo el texto se escapa
 // antes de añadir etiquetas, así que el contenido de una card (o de un archivo importado) nunca inyecta HTML.
@@ -17,6 +18,10 @@ function inline(raw: string, index: Map<string, Card>): string {
     const label = alias || t;
     return keep(hit ? `<a class="wl" href="#" data-card="${esc(hit.id)}">${label}</a>` : `<span class="wl miss" title="La card aún no existe">${label}</span>`);
   });
+  // Imágenes: solo `imagenes/<archivo>` de la bóveda; el marcador no lleva src, el editor lo llena después.
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt: string, src: string) =>
+    keep(isVaultImagePath(src.replace(/&amp;/g, '&')) ? `<img class="md-img" data-img="${src}" alt="${alt}">` : `<span class="img-ext">${alt || 'imagen'}</span>`),
+  );
   s = s.replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^)\s]+)\)/g, (_, t, u) => keep(`<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`));
   s = s.replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (_, a, b) => `<strong>${a ?? b}</strong>`);
   s = s.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<em>$2</em>').replace(/(^|[^_\w])_([^_\s][^_]*?)_(?!\w)/g, '$1<em>$2</em>');
