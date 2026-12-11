@@ -137,12 +137,16 @@
   }
   const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
   function onDragOver(e: DragEvent) { if (hasFiles(e)) e.preventDefault(); }
+  // Soltar un archivo fuera del texto haría que Chrome lo abra en la pestaña y se perdería el borrador.
+  const guardFiles = (e: DragEvent) => { if (hasFiles(e)) e.preventDefault(); };
   function onDrop(e: DragEvent) {
     if (!hasFiles(e)) return;
     e.preventDefault();
     addImages([...e.dataTransfer!.files]);
   }
   function onPaste(e: ClipboardEvent) {
+    // Word, Excel y similares ponen texto y además un mapa de bits: si hay texto, se pega el texto.
+    if (e.clipboardData?.types.includes('text/plain')) return;
     const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
     if (!files.length) return;
     e.preventDefault();
@@ -237,7 +241,7 @@
   <div class="zoom" onclick={() => (zoom = null)}><img src={zoom} alt="Imagen ampliada" /></div>
 {/if}
 
-<div class="overlay" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
+<div class="overlay" role="presentation" ondragover={guardFiles} ondrop={guardFiles} onmousedown={(e) => e.target === e.currentTarget && close()}>
   <div class="dialog" role="dialog" aria-modal="true" aria-label={isNew ? 'Nueva card' : 'Editar card'}>
     {#if draft}
       <input class="title serif" bind:this={titleEl} placeholder="Título" aria-label="Título" bind:value={draft.title} />

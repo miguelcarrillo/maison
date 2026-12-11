@@ -1,8 +1,17 @@
 import { IMAGE_DIR, imageFileName, isVaultImagePath, scaledSize } from './image-paths';
 import { VaultError, vaultSubdir } from './vault';
 
+// Los guardados van en fila: dos a la vez podían calcular el mismo nombre y pisarse.
+let queue: Promise<unknown> = Promise.resolve();
+
 /** Reduce la imagen (lado mayor ≤ 1600 px), la guarda como WebP en `imagenes/` de la bóveda y devuelve `imagenes/<archivo>`. */
-export async function saveImage(file: Blob): Promise<string> {
+export function saveImage(file: Blob): Promise<string> {
+  const run = queue.then(() => doSave(file));
+  queue = run.catch(() => {});
+  return run;
+}
+
+async function doSave(file: Blob): Promise<string> {
   if (!file.type.startsWith('image/')) throw new Error('No es una imagen');
   const dir = await vaultSubdir(IMAGE_DIR, true);
   const bmp = await createImageBitmap(file);
