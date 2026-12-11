@@ -250,6 +250,7 @@ maison/
 | D24 | Pomodoro por marcas de tiempo + alarma del navegador; registro por card y franja; descanso opcional tras cada bloque | 2026-12-10 |
 | D25 | Campos personalizados: definición global (nombre, razón de ser, tipo) y valor solo en las cards que lo añaden; en markdown se escriben por nombre y hay un archivo por campo en `fields/` | 2026-12-10 |
 | D26 | Las preguntas (`question`) no entran en la Bandeja: tienen su vista; texto con forma de pregunta se captura como pregunta | 2026-12-10 |
+| D27 | Imágenes en las notas: archivos WebP (lado mayor ≤ 1600 px) en `imagenes/` de la carpeta de la bóveda de Obsidian, que se configura en Ajustes y la recuerda el navegador (permiso a veces vuelve a pedirse). El cuerpo guarda `![](imagenes/x.webp)`; al exportar a markdown pasa a `../imagenes/x.webp` y al importar se revierte. No van en la copia JSON, Maison nunca las borra y las URL externas no se muestran. Recorte: etapa 2. Diseño y plan en `docs/superpowers/` | 2026-12-10 |
 | D20 | Fuentes empaquetadas con la extensión (sin red); iconos generados con `scripts/gen-icons.mjs` | 2026-12-10 |
 
 ## 9. Preguntas abiertas

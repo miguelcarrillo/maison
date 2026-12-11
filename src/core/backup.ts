@@ -4,6 +4,7 @@ import { cardFileName, cardToMarkdown, fieldFileName, fieldToMarkdown, groupFile
 import { addGroup } from './repo';
 import { linkOrder } from './capture';
 import { linksFromFiles, linksToFiles, titleIndex } from './links';
+import { fromExportPath, toExportPath } from './image-paths';
 
 export interface Counts {
   cards: number;
@@ -85,7 +86,7 @@ export async function exportMarkdownFolder(): Promise<Counts> {
   const index = titleIndex(cards);
   let nCards = 0;
   for (const c of cards.filter((c) => !(c.type === 'resource' && c.sessionId))) {
-    const body = linksToFiles(c.body, index, (t) => cardFileName(t).replace(/\.md$/, ''));
+    const body = toExportPath(linksToFiles(c.body, index, (t) => cardFileName(t).replace(/\.md$/, '')));
     await writeFile(cardsDir, cardFileName(c), cardToMarkdown({ ...c, body }, byId, fieldsById));
     nCards++;
   }
@@ -183,7 +184,7 @@ export async function importMarkdownFolder(): Promise<Counts> {
     for (const [name, value] of Object.entries(custom)) card.custom[(await fieldFor(name, value)).id] = value;
   }
   for (const { card } of pending) {
-    card.body = linksFromFiles(card.body, titleByStem);
+    card.body = fromExportPath(linksFromFiles(card.body, titleByStem));
     await db.cards.put(JSON.parse(JSON.stringify(card)));
     counts.cards++;
   }
