@@ -45,7 +45,7 @@ Mi primera lista de ideas era enorme: tarjetas con metadata al estilo Trello, no
 
 Con tantas ideas, el riesgo era empezar a programar la más divertida. Así que antes de escribir una línea, fijamos un **SPEC.md como fuente de verdad**, con una regla estricta: *ningún cambio de alcance, de modelo de datos o de fases se implementa sin reflejarse primero allí*.
 
-Un SPEC no es burocracia cuando trabajas solo; es la forma de que el "yo de dentro de tres semanas" entienda por qué tomaste una decisión. El mío tiene cinco partes: propósito, principios, fases, modelo de datos y un **registro de decisiones numerado** (ya va por la D26).
+Un SPEC no es burocracia cuando trabajas solo; es la forma de que el "yo de dentro de tres semanas" entienda por qué tomaste una decisión. El mío tiene cinco partes: propósito, principios, fases, modelo de datos y un **registro de decisiones numerado** (ya va por la D27).
 
 ### Las fases
 
@@ -78,5 +78,6 @@ Y una más, que parece menor y no lo es: **guardar `touchedAt` desde el día uno
 - Las restricciones no estorban: "un solo computador" me ahorró semanas de diseño de sincronización que quizá nunca necesite.
 - Un registro de decisiones evita discutir dos veces lo mismo, incluso con uno mismo.
 - Preparar el modelo para el futuro (campos de árbol, prioridad calculada, olvido) sin construir su interfaz es barato y evita migraciones dolorosas.
+- Tener *una sola entidad* se pagó pronto. Cuando necesité tarjetas de pura referencia (colecciones de citas o enlaces que no deben salir de la Bandeja), no hizo falta un tipo nuevo: marcarlas como *Hecha* ya las saca de ahí. **Antes de añadir una función, mira si algo que ya existe resuelve el caso.**
 
 En la [siguiente parte](./02-diseno.md) cuento cómo diseñé la interfaz antes de programarla, y por qué el color se reserva para una sola cosa.

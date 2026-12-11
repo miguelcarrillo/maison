@@ -1,7 +1,7 @@
 ---
 title: "Construí mi propia página de inicio (3/3): Manifest V3, Svelte 5, Dexie y los bugs que me enseñaron algo"
 published: false
-description: "La parte técnica de Maison: stack, arquitectura local-first, un pomodoro sin contador vivo, markdown compatible con Obsidian, cómo probé una extensión sin abrirla a mano y qué queda sin verificar."
+description: "La parte técnica de Maison: stack, arquitectura local-first, un pomodoro sin contador vivo, markdown compatible con Obsidian, imágenes como archivos en la bóveda, cómo probé una extensión sin abrirla a mano y qué encontró una revisión independiente."
 tags: svelte, typescript, chrome, javascript
 series: "Maison: una página de inicio personal"
 ---
@@ -119,9 +119,41 @@ Con eso comprobé, entre otras cosas:
 
 También me sirvió para detectar que mis propias pruebas estaban mal (por ejemplo, un selector que agarraba el botón equivocado). Dato honesto: varios "fallos" fueron de la prueba, no del código.
 
+Para las imágenes necesitaba un truco más: el selector de carpetas del navegador no se puede automatizar, pero **la carpeta privada del navegador (OPFS)** es una carpeta real con la misma API. Guardo en la prueba su *handle* donde la app espera el de la bóveda, y todo lo demás (guardar, leer, borrar, exportar) se ejercita igual. Las funciones puras (nombres, tamaños, rutas) tienen pruebas con `node --test`, que desde Node 24 ejecuta TypeScript sin compilar si el módulo no tiene dependencias.
+
 ### Lo que NO está verificado automáticamente
 
-Conviene decirlo claro: no puedo automatizar el atajo de teclado global, las notificaciones reales del sistema, la alarma real con el navegador cerrado ni el selector de carpetas de la API de archivos. Eso lo probé a mano. Y un atajo de teclado real chocó con Chrome (`Alt+Shift+N`), así que cambié el sugerido a `Alt+Shift+A` y la interfaz ahora lee y muestra el atajo configurado de verdad.
+Conviene decirlo claro: no puedo automatizar el atajo de teclado global, las notificaciones reales del sistema, la alarma real con el navegador cerrado, el selector de carpetas de la API de archivos ni el permiso que Chrome vuelve a pedir tras reiniciar. Eso lo probé a mano (y que Obsidian muestre bien las imágenes, también). Y un atajo de teclado real chocó con Chrome (`Alt+Shift+N`), así que cambié el sugerido a `Alt+Shift+A` y la interfaz ahora lee y muestra el atajo configurado de verdad.
+
+## Después de usarla: lo que cambió
+
+### Un renderizador de markdown de 80 líneas
+
+Para la vista previa no añadí una librería. El renderizador escribe **solo después de escapar**: primero convierte `<`, `>`, `&` y comillas, y solo entonces añade las etiquetas que él mismo genera. Así, un `<script>` o un `<img onerror>` pegado en una nota se ve como texto, y las notas importadas de un archivo ajeno tampoco pueden inyectar nada. Soporta lo que uso (títulos, listas, casillas, citas, código, enlaces y `[[wikilinks]]` clicables) y deja fuera tablas e HTML incrustado a propósito. Si algún día hacen falta, el paso es cambiar a una librería *con* sanitizado, no sin él.
+
+### Imágenes: archivos en la bóveda, no blobs en la base
+
+La decisión de diseño más interesante. Mi primera propuesta fue la obvia: guardar los blobs en IndexedDB y copiarlos a la carpeta al exportar. Al hablarlo con mi caso de uso (capturas de pantalla del celular que quiero ver en Obsidian) apareció una idea mejor: **que la carpeta de la bóveda sea la fuente de verdad**. Maison reduce la imagen (1600 px, WebP), la escribe en `imagenes/` de la carpeta que elegiste en Ajustes y deja `![](imagenes/captura-20261210-143212.webp)` en la nota. Un solo almacenamiento, sin duplicados, y Obsidian la ve sin exportar.
+
+Lo que cuesta:
+
+- **El permiso.** Chrome puede recordar el acceso a una carpeta (guardando su *handle* en IndexedDB), pero tras reiniciar suele volver a pedirlo, y solo acepta que se pida desde un clic. La vista previa muestra un marcador con un botón *Dar permiso* en vez de un error, y guardar la nota nunca depende de la carpeta.
+- **Las rutas.** Los archivos exportados viven un nivel dentro de la bóveda, así que al exportar `imagenes/x.webp` pasa a `../imagenes/x.webp`, y al importar vuelve atrás. En el cuerpo guardo la ruta corta.
+- **Qué NO se muestra.** Las imágenes de URL externa salen como su texto alternativo: no quiero que abrir una nota haga peticiones a otros sitios. Y una ruta como `imagenes/../x.png` o `javascript:…` nunca llega a un atributo `src`.
+
+### Cómo trabajé esta vez (y lo que encontró la revisión)
+
+Para las imágenes usé un flujo más formal que en el resto: una conversación para *entender* qué quería (lluvia de ideas con alternativas y decisión explícita), un documento de diseño corto, un plan de seis tareas con su prueba cada una, y al final **una revisión independiente de todo el cambio** por un segundo agente que no había visto la conversación.
+
+Esa revisión encontró tres cosas reales que mis pruebas no habían tocado:
+
+1. **Dos pegados casi simultáneos podían pisarse.** Ambos calculaban el mismo nombre (`captura-<segundo>.webp`) antes de que el primero terminara de escribir. En la prueba salieron 3 rutas con solo 2 archivos. Arreglo: los guardados van en fila.
+2. **Pegar desde Word o Excel insertaba una imagen** en vez del texto, porque esas aplicaciones ponen en el portapapeles el texto *y* un mapa de bits. Arreglo: si hay texto, se pega el texto.
+3. **Soltar un archivo fuera del cuadro de notas** hacía que Chrome lo abriera en la pestaña y se perdiera el borrador. Arreglo: se bloquea el *drop* de archivos en todo el diálogo.
+
+Cada una la reproduje con una prueba que fallaba *antes* del arreglo y pasaba después. Las demás observaciones (nueve menores, como que Ctrl+Z no deshace una imagen insertada) quedaron anotadas y sin tocar, a propósito.
+
+Otras dos mejoras pequeñas: **buscar por etiqueta** (las palabras con `#` filtran por etiqueta, y una fila con conteos permite hacerlo con un clic) y un botón **Copiar** en cada sesión de Capturas, que deja en el portapapeles una lista `- [Título](url)` lista para pegar en una nota (los corchetes del título se escapan para no romper el enlace).
 
 ## Pequeños tropiezos de herramientas
 
@@ -134,11 +166,12 @@ Construí Maison **en conversación con un asistente de IA (Claude Code)**: yo d
 
 ## Qué sigue
 
-Prefiero **usar lo que ya existe unos días antes de añadir nada**. Lo que está en la lista, por decidir tras probar:
+Sigo prefiriendo **usar lo que ya existe antes de añadir nada**. Lo que está en la lista, por decidir tras probar:
 
 - Un **contador de aplazamientos** por tarjeta: "pospuesta 3 veces" como señal de que algo se arrastra y quizá deba reformularse o descartarse.
-- Un botón de **sincronizar** con la carpeta de markdown, recordando el acceso para no volver a elegirla.
+- Un botón de **sincronizar** con la carpeta de la bóveda. La parte difícil (recordar el acceso a la carpeta) ya la resolvieron las imágenes.
+- **Recorte de imágenes**: abrir una, marcar el área y reemplazar el archivo.
 - **Sonido** al terminar el pomodoro, mediante un documento *offscreen* para poder reproducirlo sin pestañas abiertas.
 - Después, la Fase 3: recordatorio de olvidados, prioridad calculada y sincronización de verdad.
 
-Si construyes algo parecido, mi consejo resumido: **escribe el SPEC, diseña antes de programar, haz que la base de datos sea la fuente de estado y prueba el flujo completo, no solo las funciones**. Y pon un `error:` en cada suscripción.
+Si construyes algo parecido, mi consejo resumido: **escribe el SPEC, diseña antes de programar, haz que la base de datos sea la fuente de estado y prueba el flujo completo, no solo las funciones**. Pon un `error:` en cada suscripción, y pide una segunda mirada que no haya visto tu conversación: encuentra lo que uno ya no ve.

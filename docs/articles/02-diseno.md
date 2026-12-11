@@ -63,11 +63,24 @@ Es la restricción que más me gusta de todo el diseño. Con un único significa
 
 ![Una página de proyecto: nombre, alcance, fecha y tarjetas](https://raw.githubusercontent.com/miguelcarrillo/maison/main/docs/screenshots/03-proyecto.png)
 
+## Ajustes de diseño después de usarla unos días
+
+Usar la app de verdad cambió tres detalles que en la maqueta no se notaban:
+
+- **Prioridad de P5 a P1.** Los selectores mostraban P1…P5, pero en las listas manda lo más alto primero. Invertir el selector alinea lo que eliges con lo que ves.
+- **Las tarjetas hechas ya no se tachan.** Marcar algo como *Hecha* terminó siendo también la forma de decir "esto es solo referencia, que no estorbe en la Bandeja". Un texto tachado se lee como "terminado y descartable"; atenuado, como "guardado". Mismo estado, mejor señal.
+- **Etiquetas sin color.** La regla "color = prioridad" se mantuvo: las etiquetas son texto con su conteo, y se filtran escribiendo `#` en el buscador de Cards o con un clic en la fila de etiquetas.
+
+También entró la **vista previa de markdown** y las **imágenes** en las notas. Para la interfaz fue lo más fácil de decidir: un conmutador *Editar | Vista previa* sobre el mismo recuadro y una imagen que se amplía con un clic.
+
+![Vista previa de una nota con enlaces, lista e imagen](https://raw.githubusercontent.com/miguelcarrillo/maison/main/docs/screenshots/08-markdown-imagenes.png)
+
 ## Lo que aprendí
 
 - **Diseñar antes de programar abarata el feedback.** Cambiar un radio en una maqueta cuesta segundos; cambiarlo después de construir lógica encima, no.
 - **Cada color extra debe significar algo.** Si no significa nada, sobra.
 - **Los "se parece a X" son señales de jerarquía rota.** Cuando el calendario y la bandeja se confundían, el problema no era el estilo, era que no se había decidido cuál de las dos cosas era el protagonista.
 - Mantener el diseño como un documento (reglas + paleta) evita que cada pantalla nueva se invente su propio estilo.
+- **El uso real corrige la maqueta.** Tres detalles pequeños salieron de usarla, no de mirarla.
 
 En la [última parte](./03-construccion.md) paso a la construcción: Manifest V3, Svelte 5, Dexie, los bugs que me enseñaron algo y cómo probé una extensión sin abrirla a mano cada vez.
