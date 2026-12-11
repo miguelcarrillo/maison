@@ -6,6 +6,23 @@
   import Icon from './Icon.svelte';
   import { shortcut } from '@/core/shortcut.svelte';
   import FieldsManager from './FieldsManager.svelte';
+  import { supportsVault, chooseVault, vaultName, vaultState, requestVault } from '@/core/vault';
+
+  let vName = $state<string | null>(null);
+  let vState = $state<'none' | 'granted' | 'prompt'>('none');
+  async function refreshVault() {
+    vName = await vaultName();
+    vState = await vaultState();
+  }
+  refreshVault();
+  const pickVault = async () => {
+    await chooseVault();
+    await refreshVault();
+  };
+  const grantVault = async () => {
+    await requestVault();
+    await refreshVault();
+  };
 
   let msg = $state('');
   let error = $state(false);
@@ -90,6 +107,21 @@
   <section>
     <h2 class="serif">Atajo de teclado</h2>
     <p>Captura rápida: {#if shortcut.value}<kbd>{shortcut.value}</kbd>{:else}sin atajo asignado{/if}. Puedes cambiarlo en <code>chrome://extensions/shortcuts</code> (pega esa dirección en la barra del navegador).</p>
+  </section>
+
+  <section>
+    <h2 class="serif">Carpeta de la bóveda</h2>
+    <p class="soft">Las imágenes de las notas se guardan como archivos en la subcarpeta <code>imagenes/</code> de esta carpeta, así Obsidian las ve sin exportar nada. Elige la misma carpeta al exportar a markdown. Las imágenes no van en la copia JSON.</p>
+    {#if supportsVault()}
+      <div class="row">
+        <span>{vState !== 'none' ? `Carpeta: ${vName || '(raíz)'}` : 'Sin configurar'}</span>
+        {#if vState === 'prompt'}<span class="soft">· falta el permiso</span>{:else if vState === 'granted'}<span class="soft">· con permiso</span>{/if}
+        <button class="btn ghost" onclick={pickVault}>{vState !== 'none' ? 'Cambiar carpeta' : 'Elegir carpeta'}</button>
+        {#if vState === 'prompt'}<button class="btn ghost" onclick={grantVault}>Dar permiso</button>{/if}
+      </div>
+    {:else}
+      <span class="soft">Requiere un navegador con la API de acceso a archivos (Chrome o Edge).</span>
+    {/if}
   </section>
 
   <section>
