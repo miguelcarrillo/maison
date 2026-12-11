@@ -6,6 +6,7 @@
   import { captureTabs, deleteSession, linkOrder, openAll, placeLink, promoteLink } from '@/core/capture';
   import { formatDateTime } from '@/core/dates';
   import { matches } from '@/core/search';
+  import { linksToMarkdownList } from '@/core/markdown';
   import { removeCard } from '@/core/repo';
   import type { Card, CaptureSession } from '@/core/models';
   import Icon from './Icon.svelte';
@@ -14,6 +15,12 @@
   const MIME = 'text/maison-link';
   let query = $state('');
   let msg = $state('');
+  let copied = $state<string | null>(null);
+  async function copyMd(id: string, links: Card[]) {
+    await navigator.clipboard.writeText(linksToMarkdownList(links));
+    copied = id;
+    setTimeout(() => { if (copied === id) copied = null; }, 1500);
+  }
   let renaming = $state<string | null>(null);
   /** Destino del arrastre: sesión y enlace antes del cual se insertará (null = al final). */
   let mark = $state<{ sessionId: string; beforeId: string | null } | null>(null);
@@ -113,6 +120,7 @@
         {/if}
         <div class="acts">
           <button class="lnk" onclick={() => openAll(g.all.map((c) => c.url!).filter(Boolean))}>Abrir todas</button>
+          <button class="lnk" onclick={() => copyMd(g.s.id, g.all)}>{copied === g.s.id ? 'Copiado' : 'Copiar'}</button>
           <button class="lnk" onclick={() => (renaming = g.s.id)}>Renombrar</button>
           <button class="lnk del" onclick={() => delSession(g.s, g.all.length)}>Eliminar</button>
         </div>

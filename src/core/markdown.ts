@@ -112,6 +112,12 @@ export function markdownToField(text: string, fallbackName: string): FieldDef | 
   };
 }
 
+/** Lista de enlaces markdown (`- [Título](url)`), la misma forma de las capturas exportadas, para pegar en notas. */
+export function linksToMarkdownList(links: Pick<Card, 'title' | 'url'>[]): string {
+  const esc = (t: string) => t.replace(/[[\]\\]/g, (m) => '\\' + m);
+  return links.filter((c) => c.url).map((c) => `- [${esc(c.title)}](${c.url})`).join('\n');
+}
+
 export function sessionToMarkdown(s: CaptureSession, links: Card[]): string {
   const esc = (t: string) => t.replace(/[[\]\\]/g, (m) => '\\' + m);
   const l = ['---', `id: ${s.id}`, 'type: session'];
